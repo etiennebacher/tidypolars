@@ -3,7 +3,7 @@
 By default, duplicates are looked for in all variables. It is possible
 to specify a subset of variables where duplicates should be looked for.
 It is also possible to keep either the first occurrence, the last
-occurence or remove all duplicates.
+occurrence or remove all duplicates.
 
 ## Usage
 

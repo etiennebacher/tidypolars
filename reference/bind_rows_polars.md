@@ -63,7 +63,7 @@ bind_rows_polars(list(p1, p2))
 #> │ null ┆ 4   ┆ d    │
 #> └──────┴─────┴──────┘
 
-# create an id colum
+# create an id column
 bind_rows_polars(p1, p2, .id = "id")
 #> shape: (4, 4)
 #> ┌─────┬──────┬─────┬──────┐
@@ -77,7 +77,7 @@ bind_rows_polars(p1, p2, .id = "id")
 #> │ 2   ┆ null ┆ 4   ┆ d    │
 #> └─────┴──────┴─────┴──────┘
 
-# create an id colum with named elements
+# create an id column with named elements
 bind_rows_polars(p1 = p1, p2 = p2, .id = "id")
 #> shape: (4, 4)
 #> ┌─────┬──────┬─────┬──────┐
