@@ -538,6 +538,51 @@ test_that("dense_rank() works", {
   )
 })
 
+test_that("ranking functions take desc() into account", {
+  test_df <- tibble(
+    grp = c("a", "a", "a", "b", "b", "b", "b"),
+    x = c(1, 2, 3, 10, 20, 20, NA)
+  )
+  test_pl <- as_polars_df(test_df)
+
+  expect_equal(
+    test_pl |>
+      mutate(
+        min_rank = min_rank(desc(x)),
+        dense_rank = dense_rank(desc(x)),
+        row_number = row_number(desc(x))
+      ),
+    test_df |>
+      mutate(
+        min_rank = min_rank(desc(x)),
+        dense_rank = dense_rank(desc(x)),
+        row_number = row_number(desc(x))
+      )
+  )
+
+  expect_equal(
+    test_pl |>
+      group_by(grp) |>
+      mutate(
+        min_rank = min_rank(desc(x)),
+        dense_rank = dense_rank(desc(x)),
+        row_number = row_number(desc(x))
+      ),
+    test_df |>
+      group_by(grp) |>
+      mutate(
+        min_rank = min_rank(desc(x)),
+        dense_rank = dense_rank(desc(x)),
+        row_number = row_number(desc(x))
+      )
+  )
+
+  expect_equal(
+    test_pl |> group_by(grp) |> filter(min_rank(desc(x)) <= 1),
+    test_df |> group_by(grp) |> filter(min_rank(desc(x)) <= 1)
+  )
+})
+
 test_that("row_number() works", {
   test_df <- tibble(
     x = c(5, 1, 3, 2, 2, NA),

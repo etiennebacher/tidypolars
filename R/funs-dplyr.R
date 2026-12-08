@@ -85,7 +85,7 @@ pl_consecutive_id_dplyr <- function(...) {
 }
 
 pl_dense_rank_dplyr <- function(x) {
-  x$rank(method = "dense")
+  x$rank(method = "dense", descending = isTRUE(attr(x, "descending")))
 }
 
 pl_desc_dplyr <- function(x) {
@@ -160,7 +160,7 @@ pl_lead_dplyr <- function(x, n = 1, default = NULL, order_by = NULL, ...) {
 }
 
 pl_min_rank_dplyr <- function(x) {
-  x$rank(method = "min")
+  x$rank(method = "min", descending = isTRUE(attr(x, "descending")))
 }
 
 pl_n_dplyr <- function() {
@@ -412,7 +412,7 @@ pl_row_number_dplyr <- function(x = NULL) {
   if (is.null(x)) {
     pl$int_range(start = 1, pl$len() + 1)
   } else {
-    x$rank(method = "ordinal")
+    x$rank(method = "ordinal", descending = isTRUE(attr(x, "descending")))
   }
 }
 

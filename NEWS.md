@@ -6,7 +6,7 @@
 
 * Following the change in `polars` 2.0.0, `tidypolars` now uses the streaming engine
   by default. The streaming engine doesn't guarantee the row order of the output,
-  meaning that you should not rely on the row order without explicitly sorting your 
+  meaning that you should not rely on the row order without explicitly sorting your
   data with `arrange()`.
 
 * The following arguments and functions have been removed (they were deprecated
@@ -70,6 +70,9 @@
   expression as column name (#426).
 
 ## Bug fixes
+
+* `min_rank()`, `dense_rank()` and `row_number()` now take `desc()` into account,
+  e.g. `min_rank(desc(x))` ranks values from largest to smallest (#434).
 
 * Preserve grouping metadata for `head()` and `tail()` (#424, @Yousa-Mirage).
 
