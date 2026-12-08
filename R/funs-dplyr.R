@@ -85,12 +85,15 @@ pl_consecutive_id_dplyr <- function(...) {
 }
 
 pl_dense_rank_dplyr <- function(x) {
-  x$rank(method = "dense", descending = isTRUE(attr(x, "descending")))
+  x$rank(method = "dense")
 }
 
+# Equivalent of `-xtfrm(x)` used in dplyr. This approach is better than `-x`
+# because it works for any data type. Like in dplyr, both NA and NaN are sorted
+# last.
 pl_desc_dplyr <- function(x) {
-  attr(x, "descending") <- TRUE
-  x
+  x <- pl$when(is_null_or_nan(x))$then(pl$lit(NULL))$otherwise(x)
+  -(x$rank(method = "dense")$cast(pl$Int64))
 }
 
 pl_first_dplyr <- function(
@@ -160,7 +163,7 @@ pl_lead_dplyr <- function(x, n = 1, default = NULL, order_by = NULL, ...) {
 }
 
 pl_min_rank_dplyr <- function(x) {
-  x$rank(method = "min", descending = isTRUE(attr(x, "descending")))
+  x$rank(method = "min")
 }
 
 pl_n_dplyr <- function() {
@@ -245,14 +248,12 @@ pl_nth_dplyr <- function(
         call = env_from_dots(...)
       )
     }
-    descending <- isTRUE(attr(order_by, "descending"))
     # Sort NaN keys alongside nulls, while preserving strings such as "NaN".
-    order_by <- pl$when(nth_is_missing(order_by))$then(pl$lit(NULL))$otherwise(
+    order_by <- pl$when(is_null_or_nan(order_by))$then(pl$lit(NULL))$otherwise(
       order_by
     )
     x <- x$sort_by(
       order_by,
-      descending = descending,
       nulls_last = TRUE,
       maintain_order = TRUE
     )
@@ -286,7 +287,7 @@ pl_nth_dplyr <- function(
   out
 }
 
-nth_is_missing <- function(x) {
+is_null_or_nan <- function(x) {
   # is_nan() rejects non-numeric inputs. Only floating-point NaNs are missing;
   # a string containing "NaN" must remain an ordinary value.
   is_float <- pl$dtype_of(x)$matches(polars::cs$float())
@@ -412,7 +413,7 @@ pl_row_number_dplyr <- function(x = NULL) {
   if (is.null(x)) {
     pl$int_range(start = 1, pl$len() + 1)
   } else {
-    x$rank(method = "ordinal", descending = isTRUE(attr(x, "descending")))
+    x$rank(method = "ordinal")
   }
 }
 

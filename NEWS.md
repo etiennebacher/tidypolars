@@ -71,8 +71,7 @@
 
 ## Bug fixes
 
-* `min_rank()`, `dense_rank()` and `row_number()` now take `desc()` into account,
-  e.g. `min_rank(desc(x))` ranks values from largest to smallest (#434).
+* Better support for `desc()` when used in other functions (#434).
 
 * Preserve grouping metadata for `head()` and `tail()` (#424, @Yousa-Mirage).
 

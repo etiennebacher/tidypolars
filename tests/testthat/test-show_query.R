@@ -253,9 +253,11 @@ test_that("the query is wrapped at the console width", {
 
 test_that("errors in the pipeline are not affected by the recording", {
   test_pl <- as_polars_df(data.frame(char1 = c("a", "b")))
-  expect_snapshot(
+  # Not a snapshot because the example value reported in the error message
+  # always changes.
+  expect_error(
     mutate(test_pl, char1 = as.integer(char1)),
-    error = TRUE
+    regexp = "conversion from `str` to `i32` failed in column 'char1'"
   )
 })
 
