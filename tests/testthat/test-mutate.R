@@ -91,7 +91,7 @@ test_that("%in operator works", {
   )
 })
 
-test_that("can overwrite existin variables", {
+test_that("can overwrite existing variables", {
   test_df <- as_tibble(iris)
   test_pl <- as_polars_df(test_df)
 
