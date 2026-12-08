@@ -1004,8 +1004,8 @@
         lg = pl$col("int")$shift(1),
         ld = pl$col("int")$shift(-2),
         rn = pl$int_range(start = 1, pl$len() + 1),
-        dr = pl$col("int")$rank(method = "dense"),
-        mr = pl$col("int")$rank(method = "min"),
+        dr = pl$col("int")$rank(method = "dense", descending = FALSE),
+        mr = pl$col("int")$rank(method = "min", descending = FALSE),
         ci = pl$struct(pl$col("grp"))$rle_id() + 1
       )
 
