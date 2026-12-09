@@ -481,7 +481,7 @@ pl_seq <- function(from = 1, to = 1, by = NULL, ...) {
 pl_seq_len <- function(length.out) {
   length.out <- polars_expr_to_r(length.out)
   if (is_polars_expr(length.out)) {
-    # Dynamic expressions like `seq_len(n() - 2L)` may produce negative 
+    # Dynamic expressions like `seq_len(n() - 2L)` may produce negative
     # lengths. A negative length must error like in R, but `int_range()` would
     # silently return an empty range. A null `end` makes `int_range()` error
     # instead.

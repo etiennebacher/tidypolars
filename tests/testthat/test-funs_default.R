@@ -549,6 +549,28 @@ test_that("ranges use caller objects and give priority to columns", {
   )
 })
 
+test_that("dynamic sequences work in filter() and summarize()", {
+  test_df <- tibble(g = c("a", "b", "a", "a"), x = 1:4)
+  test_pl <- as_polars_df(test_df)
+
+  expect_equal(
+    test_pl |> filter(1:n() <= 2, .by = g),
+    test_df |> filter(1:n() <= 2, .by = g)
+  )
+  expect_equal(
+    test_pl |> filter(seq_len(n()) == n(), .by = g),
+    test_df |> filter(seq_len(n()) == n(), .by = g)
+  )
+  expect_equal(
+    test_pl |>
+      summarize(s = sum(seq_len(n())), m = max(n():1), .by = g) |>
+      arrange(g),
+    test_df |>
+      summarize(s = sum(seq_len(n())), m = max(n():1), .by = g) |>
+      arrange(g)
+  )
+})
+
 test_that("anyNA() works", {
   test_df <- tibble(x = 1:4, y = c(1:3, NA))
   test_pl <- as_polars_df(test_df)
