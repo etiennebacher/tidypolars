@@ -506,8 +506,21 @@ translate <- function(
           to <- as_lit_expr(bounds[[2]])
           step <- pl$when(to >= from)$then(1L)$otherwise(-1L)
           size <- (to - from)$abs()$floor() + 1L
+          out <- from +
+            pl$int_range(start = 0L, end = size, dtype = pl$Int32) * step
 
-          return(from + pl$int_range(start = 0, end = size) * step)
+          # Like R, the range is an integer unless `from` is fractional.
+          # Endpoints computed from the data (e.g. `n()`) are assumed to be
+          # whole numbers.
+          from_value <- values[[1]]
+          if (
+            is.null(from_value) ||
+              (is.numeric(from_value) &&
+                isTRUE(all(from_value == trunc(from_value))))
+          ) {
+            out <- out$cast(pl$Int32)
+          }
+          return(out)
         },
         # Both sides can contain arbitrary R code that we evaluate in the caller
         # environment (e.g. `x %in% lower:upper`).

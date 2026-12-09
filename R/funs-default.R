@@ -481,16 +481,19 @@ pl_seq <- function(from = 1, to = 1, by = NULL, ...) {
 pl_seq_len <- function(length.out) {
   length.out <- polars_expr_to_r(length.out)
   if (is_polars_expr(length.out)) {
-    # Dynamic expressions like `seq_len(n() - 2L)` may produce negative lengths
-    end <- pl$when(length.out >= 0)$then(length.out + 1)$otherwise(NA)
-    return(pl$int_range(start = 1, end = end, step = 1))
+    # Dynamic expressions like `seq_len(n() - 2L)` may produce negative 
+    # lengths. A negative length must error like in R, but `int_range()` would
+    # silently return an empty range. A null `end` makes `int_range()` error
+    # instead.
+    end <- pl$when(length.out >= 0L)$then(length.out + 1L)$otherwise(NA)
+    return(pl$int_range(start = 1L, end = end, dtype = pl$Int32))
   }
   check_number_whole(length.out)
 
   if (length.out < 0) {
     cli_abort("{.code length.out} must be a non-negative integer.")
   }
-  out <- pl$int_range(start = 1, end = length.out + 1, step = 1)
+  out <- pl$int_range(start = 1L, end = length.out + 1L, dtype = pl$Int32)
   if (length.out == 1) {
     out <- out$first()
   }

@@ -121,22 +121,32 @@
     Output
       test_pl$with_columns(
         i = pl$int_range(
-          start = 1,
-          end = pl$when(pl$len() >= 0)$then(pl$len() + 1)$otherwise(NA),
-          step = 1
+          start = 1L,
+          end = pl$when(pl$len() >= 0L)$then(pl$len() + 1L)$otherwise(NA),
+          dtype = pl$Int32
         )$
           over("g"),
         j = (
           pl$lit(1) +
-            pl$int_range(start = 0, end = (pl$len() - pl$lit(1))$abs()$floor() + 1L) *
+            pl$int_range(
+              start = 0L,
+              end = (pl$len() - pl$lit(1))$abs()$floor() + 1L,
+              dtype = pl$Int32
+            ) *
               pl$when(pl$len() >= pl$lit(1))$then(1L)$otherwise(-1L)
         )$
+          cast(pl$Int32)$
           over("g"),
         k = (
           pl$len() +
-            pl$int_range(start = 0, end = (pl$lit(1) - pl$len())$abs()$floor() + 1L) *
+            pl$int_range(
+              start = 0L,
+              end = (pl$lit(1) - pl$len())$abs()$floor() + 1L,
+              dtype = pl$Int32
+            ) *
               pl$when(pl$lit(1) >= pl$len())$then(1L)$otherwise(-1L)
         )$
+          cast(pl$Int32)$
           over("g")
       )
 

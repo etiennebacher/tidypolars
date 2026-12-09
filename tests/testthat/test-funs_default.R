@@ -485,6 +485,51 @@ test_that("sequences preserve empty input semantics", {
   )
 })
 
+test_that("sequences have the same type as in R", {
+  test_df <- tibble(g = c("a", "b", "a", "a"))
+  test_pl <- as_polars_df(test_df)
+
+  # expect_equal() treats integers and doubles as equal, so compare the types.
+  expect_identical(
+    test_pl |>
+      mutate(i = seq_len(n()), j = 1:n(), k = n():1, .by = g) |>
+      mutate(l = seq_len(4)) |>
+      as_tibble() |>
+      lapply(typeof),
+    test_df |>
+      mutate(i = seq_len(n()), j = 1:n(), k = n():1, .by = g) |>
+      mutate(l = seq_len(4)) |>
+      lapply(typeof)
+  )
+
+  # A fractional start gives a double range.
+  test_df <- tibble(g = "a")
+  test_pl <- as_polars_df(test_df)
+  expect_identical(
+    test_pl |>
+      mutate(i = 1.5:n(), j = 1:n()) |>
+      as_tibble() |>
+      lapply(typeof),
+    test_df |>
+      mutate(i = 1.5:n(), j = 1:n()) |>
+      lapply(typeof)
+  )
+  expect_equal(
+    test_pl |> mutate(i = 1.5:n(), j = 1:n()),
+    test_df |> mutate(i = 1.5:n(), j = 1:n())
+  )
+})
+
+test_that("seq_len() errors on negative dynamic lengths when aggregating", {
+  test_df <- tibble(g = c("a", "b", "a", "a"))
+  test_pl <- as_polars_df(test_df)
+
+  expect_both_error(
+    test_pl |> summarize(s = sum(seq_len(n() - 5L))),
+    test_df |> summarize(s = sum(seq_len(n() - 5L)))
+  )
+})
+
 test_that("ranges use caller objects and give priority to columns", {
   test_df <- tibble(x = c(5L, 5L, 5L, 5L))
   test_pl <- as_polars_df(test_df)
