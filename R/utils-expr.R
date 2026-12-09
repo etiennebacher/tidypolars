@@ -468,13 +468,8 @@ translate <- function(
           return(polars_constant(unlist(expr)))
         },
         ":" = {
-          # Keep ordinary R ranges in the caller environment, but translate
-          # data-dependent endpoints such as `n()` when R cannot evaluate them.
-          out <- try(eval_tidy(expr, env = caller), silent = TRUE)
-          if (!inherits(out, "try-error")) {
-            return(out)
-          }
-
+          # Translate the endpoints first so that columns take precedence over
+          # objects with the same name in the caller environment.
           bounds <- lapply(
             as.list(expr[-1]),
             translate,
@@ -484,6 +479,29 @@ translate <- function(
             caller = caller,
             expr_uses_col = expr_uses_col
           )
+
+          # If both endpoints are known in R (literals or objects from the
+          # caller environment), build the range in R so that it keeps R
+          # semantics and can be used where a vector is expected, e.g.
+          # `x %in% lower:upper`.
+          values <- lapply(bounds, \(x) {
+            if (is_polars_expr(x)) attr(x, "original_value") else x
+          })
+          if (!any(vapply(values, is.null, FUN.VALUE = logical(1L)))) {
+            out <- tryCatch(
+              eval_bare(call2(":", values[[1]], values[[2]])),
+              error = function(e) {
+                cli_abort(
+                  "Error while translating {.code {safe_deparse(expr)}}.",
+                  parent = e,
+                  call = env
+                )
+              }
+            )
+            return(out)
+          }
+
+          # Otherwise, at least one endpoint depends on the data (e.g. `n()`).
           from <- as_lit_expr(bounds[[1]])
           to <- as_lit_expr(bounds[[2]])
           step <- pl$when(to >= from)$then(1L)$otherwise(-1L)

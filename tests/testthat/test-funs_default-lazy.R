@@ -489,6 +489,25 @@ test_that("sequences preserve empty input semantics", {
   )
 })
 
+test_that("ranges use caller objects and give priority to columns", {
+  test_df <- tibble(x = c(5L, 5L, 5L, 5L))
+  test_pl <- as_polars_lf(test_df)
+  lower <- 1L
+  upper <- 4L
+
+  expect_equal_lazy(
+    test_pl |> mutate(i = lower:upper, j = 1:abs(-upper), k = -1:2),
+    test_df |> mutate(i = lower:upper, j = 1:abs(-upper), k = -1:2)
+  )
+
+  # `x` is a column, so the caller object of the same name must not be used.
+  x <- 4L
+  expect_both_error(
+    test_pl |> mutate(i = 1:x),
+    test_df |> mutate(i = 1:x)
+  )
+})
+
 test_that("anyNA() works", {
   test_df <- tibble(x = 1:4, y = c(1:3, NA))
   test_pl <- as_polars_lf(test_df)
