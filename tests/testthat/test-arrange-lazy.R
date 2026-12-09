@@ -44,6 +44,7 @@ patrick::with_parameters_test_that(
   },
   x = list(
     c(2, 1, 3),
+    c(2, NA, 1, NaN, 3),
     c(2L, 1L, 3L),
     c(TRUE, FALSE, TRUE),
     c("b", "a", "c"),
