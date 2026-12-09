@@ -146,6 +146,11 @@
 
 ### Bug fixes
 
+- Better support for
+  [`desc()`](https://dplyr.tidyverse.org/reference/desc.html) when used
+  in other functions
+  ([\#434](https://github.com/etiennebacher/tidypolars/issues/434)).
+
 - Preserve grouping metadata for
   [`head()`](https://rdrr.io/r/utils/head.html) and
   [`tail()`](https://rdrr.io/r/utils/head.html)
