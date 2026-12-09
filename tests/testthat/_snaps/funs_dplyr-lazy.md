@@ -34,14 +34,48 @@
       ! Error while running function `nth()` in Polars.
       x `n` must be a whole number, not the number 1.5.
 
+# nth() validates optional argument sizes and flags
+
+    Code
+      compute(current)
+    Condition
+      Error in `summarize()`:
+      ! Error while running function `nth()` in Polars.
+      x `default` must have size 1, not size 2.
+
+---
+
+    Code
+      compute(current)
+    Condition
+      Error in `compute()`:
+      ! Invalid operation: cannot reshape array of size 3 into shape (1)
+
+---
+
+    Code
+      compute(current)
+    Condition
+      Error in `summarize()`:
+      ! Error while running function `first()` in Polars.
+      x `order_by` must have the same size as `x`, not size 1.
+
+---
+
+    Code
+      compute(current)
+    Condition
+      Error in `summarize()`:
+      ! Error while running function `last()` in Polars.
+      x `na_rm` must be `TRUE` or `FALSE`, not `NA`.
+
 # na_if() works
 
     Code
       compute(current)
     Condition
       Error in `compute()`:
-      ! lengths don't match: cannot evaluate two Series of different lengths (5 and 2)
-      Error originated in expression: '[(col("x")) == (Series[literal])]'
+      ! lengths don't match: zip node received non-equal length inputs
 
 # near() works
 
@@ -49,8 +83,7 @@
       compute(current)
     Condition
       Error in `compute()`:
-      ! lengths don't match: cannot evaluate two Series of different lengths (3 and 2)
-      Error originated in expression: '[(col("x")) - (Series[literal])]'
+      ! lengths don't match: zip node received non-equal length inputs
 
 #  when_all() and when_any() work
 

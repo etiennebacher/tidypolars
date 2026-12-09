@@ -1,8 +1,13 @@
-# tidypolars (development)
+# tidypolars 0.20.0
 
-`tidypolars` requires `polars` >= 1.16.0.
+`tidypolars` requires `polars` >= 2.0.0.
 
 ## Breaking changes and deprecations
+
+* Following the change in `polars` 2.0.0, `tidypolars` now uses the streaming engine
+  by default. The streaming engine doesn't guarantee the row order of the output,
+  meaning that you should not rely on the row order without explicitly sorting your 
+  data with `arrange()`.
 
 * The following arguments and functions have been removed (they were deprecated
   in 0.14.0, released in July 2025) (#406):
@@ -15,10 +20,19 @@
   - in `write_ipc_polars()`: `future`
   - `fetch()`
 
+* `partition_by_key()` and `partition_by_max_size()`, deprecated in 0.16.0, are
+  now removed. Use the arguments `key` and `max_rows_per_file` in `partition_by()`
+  instead (#416).
+
+* `make_unique_id()`, deprecated in 0.16.0, is now removed (#416).
+
 * Argument `rechunk` in all `read_*()` and `scan_*()` functions is deprecated and
   has no effect anymore (#405).
 
 ## New features
+
+* Added support for the `order_by`, `default`, and `na_rm` arguments in
+  `first()`, `last()`, and `nth()` (#419, @Yousa-Mirage).
 
 * Clearer error messages in many cases (#370).
 
@@ -52,9 +66,20 @@
 * New argument `infer_schema_files` in `scan_csv_polars()` and
   `read_csv_polars()` (#407).
 
+* `mutate()` and `summarize()` now accepts unnamed expressions and use the quoted
+  expression as column name (#426).
+
 ## Bug fixes
 
 * Support dynamic expressions in `:` ranges and `seq_len()` (#409, @Yousa-Mirage).
+
+* Preserve grouping metadata for `head()` and `tail()` (#424, @Yousa-Mirage).
+
+* `group_by()` without variables now clears the existing group, consistent with
+  `dplyr` (#423, @Yousa-Mirage).
+
+* `nth()` now handles zero and out-of-bounds positions and recycles scalar
+  results in `mutate()` (#418, @Yousa-Mirage).
 
 * `add_count()` without grouping expressions now preserves existing `n` columns
   by choosing an unused count name and informing the user (#408, @Yousa-Mirage).
@@ -116,6 +141,10 @@
 
 * Fix `pull()` to support negative column indices and default to the last column,
   consistently with `dplyr` (#391, @Yousa-Mirage).
+
+* Expressions forwarded through a wrapper function with `{{ }}` or `...` now
+  look up external variables in the environment where the expression was
+  written, and not in the wrapper function (#429).
 
 
 # tidypolars 0.19.0
