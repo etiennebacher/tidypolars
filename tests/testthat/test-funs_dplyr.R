@@ -587,7 +587,13 @@ test_that("ranking functions take desc() into account for non-numeric types", {
   test_df <- tibble(
     chr = c("b", "a", "b", NA, "c"),
     lgl = c(TRUE, FALSE, TRUE, NA, FALSE),
-    date = as.Date(c("2020-01-02", "2020-01-01", "2020-01-02", NA, "2020-01-03"))
+    date = as.Date(c(
+      "2020-01-02",
+      "2020-01-01",
+      "2020-01-02",
+      NA,
+      "2020-01-03"
+    ))
   )
   test_pl <- as_polars_df(test_df)
 
