@@ -8,7 +8,7 @@
           pl$col("cyl"),
           pl$when(
             pl$col("disp")$is_null() |
-              pl$dtype_of(pl$col("disp"))$matches(`<polars object>`) &
+              pl$dtype_of(pl$col("disp"))$matches(polars::cs$float()) &
                 pl$col("disp")$cast(pl$Float64, strict = FALSE)$is_nan()
           )$
             then(pl$lit(NULL))$

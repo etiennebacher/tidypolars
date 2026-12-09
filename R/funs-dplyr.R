@@ -290,7 +290,9 @@ pl_nth_dplyr <- function(
 is_null_or_nan <- function(x) {
   # is_nan() rejects non-numeric inputs. Only floating-point NaNs are missing;
   # a string containing "NaN" must remain an ordinary value.
-  is_float <- pl$dtype_of(x)$matches(polars::cs$float())
+  # tag the selector to make it replayable in show_query().
+  float_selector <- tag_polars(polars::cs$float(), "polars::cs$float()")
+  is_float <- pl$dtype_of(x)$matches(float_selector)
   x$is_null() | (is_float & x$cast(pl$Float64, strict = FALSE)$is_nan())
 }
 
