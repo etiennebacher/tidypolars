@@ -19,6 +19,8 @@
 #' @param env Environment of the function from which this expression is called
 #' (`filter()`, `mutate()` or `summarize()`).
 #' @param caller User environment in which the function is called.
+#' @param auto_name If `TRUE`, unnamed expressions (except `across()` calls)
+#' are named after their deparsed expression.
 #'
 #' @noRd
 #'
@@ -26,17 +28,21 @@
 #' created variables, then the list will contains sublists, one per `$with_columns()`
 #' call to make.
 
-translate_dots <- function(.data, ..., env, caller) {
+translate_dots <- function(.data, ..., env, caller, auto_name = FALSE) {
   dots <- enquos(...)
   if (length(dots) == 0) {
     return()
   }
-  dots <- lapply(dots, quo_squash)
+  if (isTRUE(auto_name)) {
+    dots <- add_missing_names(dots)
+  }
   new_vars <- c()
   called_from_arrange <- attr(.data, "called_from_arrange") %||% FALSE
 
   out <- lapply(seq_along(dots), \(x) {
-    expr <- dots[[x]]
+    # Forwarded expressions must resolve variables in their original environment.
+    expr_env <- quo_get_env(dots[[x]])
+    expr <- quo_squash(dots[[x]])
 
     # Using a multiplication here ensures that we support `-x` when `x` is a bool
     # column and that we error on `-x` when `x` is a character column, like `dplyr`.
@@ -49,7 +55,7 @@ translate_dots <- function(.data, ..., env, caller) {
       expr,
       new_vars = new_vars,
       env = env,
-      caller = caller
+      caller = if (identical(expr_env, empty_env())) caller else expr_env
     )
     new_vars <<- c(new_vars, names(dots)[x])
     tmp
@@ -255,7 +261,7 @@ translate <- function(
 
   switch(
     typeof(expr),
-    "NULL" = return(list(NULL)),
+    "NULL" = list(NULL),
     character = ,
     logical = ,
     integer = ,
@@ -477,7 +483,8 @@ translate <- function(
                 env = env,
                 caller = caller,
                 expr_uses_col = expr_uses_col
-              )
+              ) |>
+                as_lit_expr()
               rhs <- translate(
                 expr[[3]],
                 .data = .data,
@@ -485,29 +492,15 @@ translate <- function(
                 env = env,
                 caller = caller,
                 expr_uses_col = expr_uses_col
-              )
-
-              lhs_r <- polars_expr_to_r(lhs)
-              rhs_r <- polars_expr_to_r(rhs)
-              lhs_is_na <- is.logical(lhs_r) &&
-                length(lhs_r) == 1 &&
-                is.na(lhs_r)
-              rhs_is_na <- is.logical(rhs_r) &&
-                length(rhs_r) > 0 &&
-                all(is.na(rhs_r))
-              lhs <- as_lit_expr(lhs)
-              rhs <- as_lit_expr(rhs)
-
+              ) |>
+                as_lit_expr()
               if (is.list(rhs)) {
                 rhs <- unlist(rhs)
               }
-              if (rhs_is_na) {
-                lhs$is_null()
-              } else if (lhs_is_na) {
-                rhs$is_null()$any()
-              } else {
-                lhs$is_in(rhs$implode(), nulls_equal = TRUE)
-              }
+              lhs$is_in(
+                rhs$implode()$cast(pl$dtype_of(lhs)$wrap_in_list()),
+                nulls_equal = TRUE
+              )
             },
             error = function(e) {
               if (inherits(e, "rlang_error")) {
@@ -617,11 +610,11 @@ translate <- function(
           rhs <- expr[[3]]
           replace_dot <- function(expr, replacement) {
             if (is.symbol(expr) && identical(expr, sym("."))) {
-              return(replacement)
+              replacement
             } else if (is.call(expr)) {
               as.call(lapply(expr, replace_dot, replacement = replacement))
             } else {
-              return(expr)
+              expr
             }
           }
 
@@ -940,7 +933,7 @@ add_pkg_suffix <- function(name, known_ops, user_defined) {
     pkg <- tryCatch(
       ns_env_name(as_function(name)),
       error = function(e) {
-        return(NULL)
+        NULL
       }
     )
   }
@@ -1217,4 +1210,16 @@ check_allowed_rowwise <- function(name, env) {
       call = env
     )
   }
+}
+
+add_missing_names <- function(x) {
+  x_names <- names(x)
+  for (i in which(x_names == "")) {
+    expr <- quo_get_expr(x[[i]])
+    if (!(is_call(expr) && safe_deparse(expr[[1]]) == "across")) {
+      x_names[i] <- as_label(x[[i]])
+    }
+  }
+  names(x) <- x_names
+  x
 }

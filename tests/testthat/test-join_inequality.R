@@ -16,8 +16,8 @@ test_that("basic inequality join works", {
 
   by <- join_by(company == id, year >= since)
   expect_equal(
-    inner_join(transactions_pl, companies_pl, by),
-    inner_join(transactions, companies, by)
+    inner_join(transactions_pl, companies_pl, by) |> arrange(year, since),
+    inner_join(transactions, companies, by) |> arrange(year, since)
   )
 })
 
@@ -61,7 +61,7 @@ test_that("'between' helper works", {
 
     expect_equal(
       inner_join(segments_pl, reference_pl, by) |>
-        arrange(segment_id),
+        arrange(segment_id, reference_id),
       inner_join(segments, reference, by)
     )
 
@@ -72,7 +72,7 @@ test_that("'between' helper works", {
 
     expect_equal(
       inner_join(segments_pl, reference_pl, by2) |>
-        arrange(segment_id),
+        arrange(segment_id, reference_id),
       inner_join(segments, reference, by2)
     )
   }
@@ -102,7 +102,7 @@ test_that("'within' helper works", {
 
   expect_equal(
     inner_join(segments_pl, reference_pl, by) |>
-      arrange(segment_id),
+      arrange(segment_id, reference_id),
     inner_join(segments, reference, by)
   )
 
@@ -113,7 +113,7 @@ test_that("'within' helper works", {
 
   expect_equal(
     inner_join(segments_pl, reference_pl, by2) |>
-      arrange(segment_id),
+      arrange(segment_id, reference_id),
     inner_join(segments, reference, by2)
   )
 })
@@ -143,7 +143,7 @@ test_that("'overlaps' helper works", {
 
     expect_equal(
       inner_join(segments_pl, reference_pl, by) |>
-        arrange(segment_id),
+        arrange(segment_id, reference_id),
       inner_join(segments, reference, by)
     )
 
@@ -154,7 +154,7 @@ test_that("'overlaps' helper works", {
 
     expect_equal(
       inner_join(segments_pl, reference_pl, by2) |>
-        arrange(segment_id),
+        arrange(segment_id, reference_id),
       inner_join(segments, reference, by2)
     )
   }
@@ -176,7 +176,11 @@ test_that("all common columns are used in join conditions", {
   y_pl <- as_polars_df(y)
 
   expect_equal(
-    x_pl |> inner_join(y_pl, by = join_by(id, between(t, start, end))),
-    x |> inner_join(y, by = join_by(id, between(t, start, end)))
+    x_pl |>
+      inner_join(y_pl, by = join_by(id, between(t, start, end))) |>
+      arrange(t),
+    x |>
+      inner_join(y, by = join_by(id, between(t, start, end))) |>
+      arrange(t)
   )
 })
