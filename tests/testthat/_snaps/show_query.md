@@ -943,7 +943,8 @@
         with_default = pl$when(
           pl$col("grp")$
             is_in(
-              pl$lit("a")$implode()$cast(pl$dtype_of(pl$col("grp"))$wrap_in_list())
+              pl$lit("a")$implode()$cast(pl$dtype_of(pl$col("grp"))$wrap_in_list()),
+              nulls_equal = TRUE
             )
         )$
           then(pl$lit("A"))$
@@ -951,14 +952,16 @@
         no_default = pl$when(
           pl$col("grp")$
             is_in(
-              pl$lit("a")$implode()$cast(pl$dtype_of(pl$col("grp"))$wrap_in_list())
+              pl$lit("a")$implode()$cast(pl$dtype_of(pl$col("grp"))$wrap_in_list()),
+              nulls_equal = TRUE
             )
         )$
           then(pl$lit("A"))$
           when(
             pl$col("grp")$
               is_in(
-                pl$lit("b")$implode()$cast(pl$dtype_of(pl$col("grp"))$wrap_in_list())
+                pl$lit("b")$implode()$cast(pl$dtype_of(pl$col("grp"))$wrap_in_list()),
+                nulls_equal = TRUE
               )
           )$
           then(pl$lit("B"))$

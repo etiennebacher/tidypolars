@@ -18,18 +18,15 @@ pl_case_match_dplyr <- function(x, ...) {
     rhs <- from_to$to[[i]] |>
       as_lit_expr()
 
+    # Like in dplyr, `NA` on the left-hand side matches missing values of `x`.
+    condition <- x$is_in(
+      lhs$implode()$cast(pl$dtype_of(x)$wrap_in_list()),
+      nulls_equal = TRUE
+    )
     if (is.null(out)) {
-      out <- pl$when(
-        x$is_in(
-          lhs$implode()$cast(pl$dtype_of(x)$wrap_in_list())
-        )
-      )$then(rhs)
+      out <- pl$when(condition)$then(rhs)
     } else {
-      out <- out$when(
-        x$is_in(
-          lhs$implode()$cast(pl$dtype_of(x)$wrap_in_list())
-        )
-      )$then(rhs)
+      out <- out$when(condition)$then(rhs)
     }
   }
   otw <- from_to$default |>
