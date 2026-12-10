@@ -99,7 +99,6 @@ pl_desc_dplyr <- function(x) {
 shift_expr <- function(x, n, default, order_by, direction, env) {
   n <- polars_expr_to_r(n)
   check_number_whole(n, min = 0, call = env)
-  n <- vctrs::vec_cast(n, integer(), call = env)
   default <- polars_expr_to_r(default)
   order_by <- polars_expr_to_r(order_by)
 

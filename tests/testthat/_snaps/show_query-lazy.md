@@ -1134,7 +1134,7 @@
           then(pl$lit(NA))$
           otherwise(pl$col("int")$cum_max()),
         rv = pl$col("int")$reverse(),
-        df = pl$col("int") - pl$col("int")$shift(1L)
+        df = pl$col("int") - pl$col("int")$shift(1)
       )
       shape: (5, 13)
       ┌──────┬─────┬─────┬─────────────┬───┬──────┬──────┬─────┬──────┐
@@ -1488,8 +1488,8 @@
       compute(current)
     Output
       dat$with_columns(
-        lg = pl$col("int")$shift(1L),
-        ld = pl$col("int")$shift(-2L),
+        lg = pl$col("int")$shift(1),
+        ld = pl$col("int")$shift(-2),
         rn = pl$int_range(start = 1, pl$len() + 1),
         dr = pl$col("int")$rank(method = "dense"),
         mr = pl$col("int")$rank(method = "min"),
