@@ -854,10 +854,6 @@ test_that("lag() and lead() validate arguments", {
   test_df <- tibble(x = c("a", "b"))
   test_pl <- as_polars_lf(test_df)
 
-  expect_both_error(
-    test_pl |> mutate(y = dplyr::lag(x, default = 99)),
-    test_df |> mutate(y = dplyr::lag(x, default = 99))
-  )
   expect_equal_lazy(
     test_pl |> mutate(y = dplyr::lag(x, default = "z")),
     test_df |> mutate(y = dplyr::lag(x, default = "z"))
@@ -865,6 +861,42 @@ test_that("lag() and lead() validate arguments", {
   expect_both_error(
     test_pl |> mutate(y = dplyr::lag(x, default = c("z", "w"))),
     test_df |> mutate(y = dplyr::lag(x, default = c("z", "w")))
+  )
+})
+
+test_that("lag() and lead() accept explicit NULL arguments", {
+  test_df <- tibble(x = 1:4)
+  test_pl <- as_polars_lf(test_df)
+
+  expect_equal_lazy(
+    test_pl |>
+      mutate(
+        y = dplyr::lag(x, default = NULL, order_by = NULL),
+        z = dplyr::lead(x, default = NULL, order_by = NULL)
+      ),
+    test_df |>
+      mutate(
+        y = dplyr::lag(x, default = NULL, order_by = NULL),
+        z = dplyr::lead(x, default = NULL, order_by = NULL)
+      )
+  )
+})
+
+test_that("lag() and lead() accept non-integer defaults with Int64 columns", {
+  test_df <- tibble(x = c(1, 2, 3))
+  test_pl <- as_polars_lf(test_df)$with_columns(pl$col("x")$cast(pl$Int64))
+
+  expect_equal_lazy(
+    test_pl |>
+      mutate(
+        y = dplyr::lag(x, default = 2.5),
+        z = dplyr::lead(x, default = 2.5)
+      ),
+    test_df |>
+      mutate(
+        y = dplyr::lag(x, default = 2.5),
+        z = dplyr::lead(x, default = 2.5)
+      )
   )
 })
 

@@ -103,40 +103,18 @@ pl_shift_dplyr <- function(x, n, default, order_by, direction, env) {
   default <- polars_expr_to_r(default)
   order_by <- polars_expr_to_r(order_by)
 
+  # The translator wraps explicit NULL arguments in a list.
+  if (identical(default, list(NULL))) {
+    default <- NULL
+  }
+  if (identical(order_by, list(NULL))) {
+    order_by <- NULL
+  }
+
+  # Don't check that `default` has the same type as `x` because this would
+  # require the schema of the data.
   if (!is.null(default) && !is_polars_expr(default)) {
     vctrs::vec_check_size(default, size = 1L, call = env)
-
-    # Infer basic types without collecting data. Unresolved expressions (such
-    # as newly created columns) and other types retain Polars' casting behavior.
-    dtype <- tryCatch(
-      {
-        data <- env[[".data"]]
-        data <- if (is_polars_lf(data)) data else data$lazy()
-        data$select(x)$collect_schema()[[1L]]
-      },
-      error = function(e) NULL
-    )
-    ptype <- if (inherits(dtype, "polars_dtype_string")) {
-      character()
-    } else if (inherits(dtype, "polars_dtype_boolean")) {
-      logical()
-    } else if (inherits(dtype, "polars_dtype_float")) {
-      double()
-    } else if (inherits(dtype, "polars_dtype_integer")) {
-      integer()
-    } else {
-      NULL
-    }
-
-    if (!is.null(ptype)) {
-      default <- vctrs::vec_cast(
-        default,
-        ptype,
-        x_arg = "default",
-        to_arg = "x",
-        call = env
-      )
-    }
   }
 
   out <- if (is.null(default)) {
