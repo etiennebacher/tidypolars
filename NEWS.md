@@ -73,6 +73,9 @@
 
 * Better support for `desc()` when used in other functions (#434).
 
+* `case_match()` now matches missing values like `dplyr`, and scalar
+  `NA_character_` no longer errors (#421, @Yousa-Mirage).
+
 * Preserve grouping metadata for `head()` and `tail()` (#424, @Yousa-Mirage).
 
 * `group_by()` without variables now clears the existing group, consistent with
