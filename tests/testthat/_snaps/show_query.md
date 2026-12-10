@@ -6,8 +6,16 @@
       as_polars_df(mtcars)$
         sort(
           pl$col("cyl"),
-          pl$col("disp"),
-          descending = c(FALSE, TRUE),
+          pl$when(
+            pl$col("disp")$is_null() |
+              pl$dtype_of(pl$col("disp"))$matches(polars::cs$float()) &
+                pl$col("disp")$cast(pl$Float64, strict = FALSE)$is_nan()
+          )$
+            then(pl$lit(NULL))$
+            otherwise(pl$col("disp"))$
+            rank(method = "dense")$
+            cast(pl$Int64)$
+            neg(),
           nulls_last = TRUE
         )$
         unique(
@@ -75,7 +83,6 @@
         sort(
           pl$col("cyl"),
           pl$col("mpg"),
-          descending = c(FALSE, FALSE),
           nulls_last = TRUE
         )
 
@@ -365,14 +372,6 @@
             pl$col("am") == pl$lit(1)
         )
 
-# errors in the pipeline are not affected by the recording
-
-    Code
-      mutate(test_pl, char1 = as.integer(char1))
-    Condition
-      Error in `mutate()`:
-      ! conversion from `str` to `i32` failed in column 'char1' for 2 out of 2 values: ["a", "b"]
-
 # option tidypolars_record_query = FALSE disables the recording
 
     Code
@@ -512,7 +511,6 @@
         sort(
           pl$col("iso3"),
           pl$col("year"),
-          descending = c(FALSE, FALSE),
           nulls_last = TRUE
         )$
         rename(
@@ -616,7 +614,6 @@
         sort(
           pl$col("religion"),
           pl$col("income"),
-          descending = c(FALSE, FALSE),
           nulls_last = TRUE
         )
 
@@ -698,7 +695,6 @@
         sort(
           pl$col("Species"),
           pl$col("Sepal.Width"),
-          descending = c(FALSE, FALSE),
           nulls_last = TRUE
         )
 
@@ -723,7 +719,6 @@
         sort(
           pl$col("Species"),
           pl$col("Sepal.Width"),
-          descending = c(FALSE, FALSE),
           nulls_last = TRUE
         )
 
@@ -748,7 +743,6 @@
         sort(
           pl$col("Species"),
           pl$col("Sepal.Width"),
-          descending = c(FALSE, FALSE),
           nulls_last = TRUE
         )
 
@@ -779,7 +773,6 @@
         sort(
           pl$col("Species"),
           pl$col("Sepal.Width"),
-          descending = c(FALSE, FALSE),
           nulls_last = TRUE
         )
 
@@ -1268,7 +1261,6 @@
         sort(
           pl$col("country"),
           pl$col("year"),
-          descending = c(FALSE, FALSE),
           nulls_last = TRUE
         )
 

@@ -542,6 +542,98 @@ test_that("dense_rank() works", {
   )
 })
 
+test_that("ranking functions take desc() into account", {
+  test_df <- tibble(
+    grp = c("a", "a", "a", "b", "b", "b", "b"),
+    x = c(1, 2, 3, 10, 20, 20, NA)
+  )
+  test_pl <- as_polars_lf(test_df)
+
+  expect_equal_lazy(
+    test_pl |>
+      mutate(
+        min_rank = min_rank(desc(x)),
+        dense_rank = dense_rank(desc(x)),
+        row_number = row_number(desc(x))
+      ),
+    test_df |>
+      mutate(
+        min_rank = min_rank(desc(x)),
+        dense_rank = dense_rank(desc(x)),
+        row_number = row_number(desc(x))
+      )
+  )
+
+  expect_equal_lazy(
+    test_pl |>
+      group_by(grp) |>
+      mutate(
+        min_rank = min_rank(desc(x)),
+        dense_rank = dense_rank(desc(x)),
+        row_number = row_number(desc(x))
+      ),
+    test_df |>
+      group_by(grp) |>
+      mutate(
+        min_rank = min_rank(desc(x)),
+        dense_rank = dense_rank(desc(x)),
+        row_number = row_number(desc(x))
+      )
+  )
+
+  expect_equal_lazy(
+    test_pl |> group_by(grp) |> filter(min_rank(desc(x)) <= 1),
+    test_df |> group_by(grp) |> filter(min_rank(desc(x)) <= 1)
+  )
+})
+
+test_that("ranking functions take desc() into account for non-numeric types", {
+  test_df <- tibble(
+    chr = c("b", "a", "b", NA, "c"),
+    lgl = c(TRUE, FALSE, TRUE, NA, FALSE),
+    date = as.Date(c(
+      "2020-01-02",
+      "2020-01-01",
+      "2020-01-02",
+      NA,
+      "2020-01-03"
+    ))
+  )
+  test_pl <- as_polars_lf(test_df)
+
+  for (var in c("chr", "lgl", "date")) {
+    expect_equal_lazy(
+      test_pl |>
+        mutate(
+          min_rank = min_rank(desc(.data[[var]])),
+          dense_rank = dense_rank(desc(.data[[var]])),
+          row_number = row_number(desc(.data[[var]]))
+        ),
+      test_df |>
+        mutate(
+          min_rank = min_rank(desc(.data[[var]])),
+          dense_rank = dense_rank(desc(.data[[var]])),
+          row_number = row_number(desc(.data[[var]]))
+        ),
+      info = var
+    )
+  }
+})
+
+test_that("desc() is still taken into account when wrapped in another expression", {
+  test_df <- tibble(x = c(2, 1, 3, NA, 2))
+  test_pl <- as_polars_lf(test_df)
+
+  expect_equal_lazy(
+    test_pl |> mutate(y = row_number(desc(x) + 0)),
+    test_df |> mutate(y = row_number(desc(x) + 0))
+  )
+  expect_equal_lazy(
+    test_pl |> arrange(desc(x) * 1),
+    test_df |> arrange(desc(x) * 1)
+  )
+})
+
 test_that("row_number() works", {
   test_df <- tibble(
     x = c(5, 1, 3, 2, 2, NA),

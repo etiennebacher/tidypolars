@@ -6,8 +6,16 @@
       as_polars_lf(mtcars)$
         sort(
           pl$col("cyl"),
-          pl$col("disp"),
-          descending = c(FALSE, TRUE),
+          pl$when(
+            pl$col("disp")$is_null() |
+              pl$dtype_of(pl$col("disp"))$matches(polars::cs$float()) &
+                pl$col("disp")$cast(pl$Float64, strict = FALSE)$is_nan()
+          )$
+            then(pl$lit(NULL))$
+            otherwise(pl$col("disp"))$
+            rank(method = "dense")$
+            cast(pl$Int64)$
+            neg(),
           nulls_last = TRUE
         )$
         unique(
@@ -121,7 +129,6 @@
         sort(
           pl$col("cyl"),
           pl$col("mpg"),
-          descending = c(FALSE, FALSE),
           nulls_last = TRUE
         )
       shape: (32, 3)
@@ -525,14 +532,6 @@
       ╞═════╪═════╪══════╪═════╪═══╪═════╪═════╪══════╪══════╡
       └─────┴─────┴──────┴─────┴───┴─────┴─────┴──────┴──────┘
 
-# errors in the pipeline are not affected by the recording
-
-    Code
-      compute(current)
-    Condition
-      Error in `compute()`:
-      ! conversion from `str` to `i32` failed in column 'char1' for 1 out of 1 values: ["a"]
-
 # option tidypolars_record_query = FALSE disables the recording
 
     Code
@@ -747,7 +746,6 @@
         sort(
           pl$col("iso3"),
           pl$col("year"),
-          descending = c(FALSE, FALSE),
           nulls_last = TRUE
         )$
         rename(
@@ -965,7 +963,6 @@
         sort(
           pl$col("religion"),
           pl$col("income"),
-          descending = c(FALSE, FALSE),
           nulls_last = TRUE
         )
       shape: (180, 3)
@@ -1973,7 +1970,6 @@
         sort(
           pl$col("country"),
           pl$col("year"),
-          descending = c(FALSE, FALSE),
           nulls_last = TRUE
         )
       shape: (6, 3)

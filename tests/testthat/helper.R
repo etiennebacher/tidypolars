@@ -114,8 +114,8 @@ expect_equal_lazy <- function(x, y, ...) {
   testthat::expect_equal(x, y, ...)
 }
 
-expect_error_lazy <- function(current, pattern = ".*", ...) {
-  testthat::expect_error(current |> compute(), pattern, ...)
+expect_error_lazy <- function(current, regexp = ".*", ...) {
+  testthat::expect_error(current |> compute(), regexp, ...)
 }
 
 expect_snapshot <- function(...) {

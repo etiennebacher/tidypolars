@@ -6,7 +6,7 @@
 
 * Following the change in `polars` 2.0.0, `tidypolars` now uses the streaming engine
   by default. The streaming engine doesn't guarantee the row order of the output,
-  meaning that you should not rely on the row order without explicitly sorting your 
+  meaning that you should not rely on the row order without explicitly sorting your
   data with `arrange()`.
 
 * The following arguments and functions have been removed (they were deprecated
@@ -70,6 +70,8 @@
   expression as column name (#426).
 
 ## Bug fixes
+
+* Better support for `desc()` when used in other functions (#434).
 
 * Support dynamic expressions in `:` ranges and `seq_len()` (#409, @Yousa-Mirage).
 
