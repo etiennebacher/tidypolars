@@ -116,6 +116,36 @@ test_that("summary functions handle positional arguments", {
   )
 })
 
+test_that("summary functions accept R vectors and caller objects", {
+  test_df <- tibble(x = c(1L, 5L, 2L))
+  test_pl <- as_polars_lf(test_df)
+  lower <- 1L
+  upper <- 4L
+
+  expect_equal_lazy(
+    test_pl |>
+      mutate(
+        total = sum(1:3),
+        total_x = sum(x, 1:3),
+        total_range = sum(lower:upper),
+        maximum = max(1:3),
+        maximum_x = max(x, 1:3),
+        maximum_obj = max(lower, upper),
+        minimum = min(lower:upper)
+      ),
+    test_df |>
+      mutate(
+        total = sum(1:3),
+        total_x = sum(x, 1:3),
+        total_range = sum(lower:upper),
+        maximum = max(1:3),
+        maximum_x = max(x, 1:3),
+        maximum_obj = max(lower, upper),
+        minimum = min(lower:upper)
+      )
+  )
+})
+
 test_that("summary functions handle na.rm and var() handles use", {
   test_df <- tibble(
     grp = rep(c("a", "b"), each = 3),

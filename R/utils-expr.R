@@ -1079,7 +1079,15 @@ check_rowwise_dots <- function(...) {
   dots[["__tidypolars__env"]] <- NULL
   dots[["__tidypolars__expr_uses_col"]] <- NULL
   dots[["__tidypolars__caller"]] <- NULL
-  dots <- unlist(dots)
+
+  # `c(x, y)` is translated to a list of expressions, so flatten lists. Don't
+  # use unlist() on everything because it would split R vectors (e.g. `1:3`)
+  # into scalars.
+  dots <- unlist(
+    lapply(unname(dots), \(x) if (is.list(x)) x else list(x)),
+    recursive = FALSE
+  )
+  dots <- lapply(dots, as_lit_expr)
   if (isTRUE(is_rowwise) && length(dots) > 0) {
     out <- pl$concat_list(!!!dots)
   } else {
