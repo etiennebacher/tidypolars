@@ -140,6 +140,20 @@ test_that("missing values in %in% conditions work", {
   )
 })
 
+test_that("NA_character_ can be used as a value", {
+  test_df <- tibble(x = c("a", NA_character_, "b"))
+  test_pl <- as_polars_df(test_df)
+
+  expect_equal(
+    test_pl |> mutate(y = case_when(x == "a" ~ NA_character_, .default = x)),
+    test_df |> mutate(y = case_when(x == "a" ~ NA_character_, .default = x))
+  )
+  expect_equal(
+    test_pl |> mutate(y = case_when(x == "a" ~ "z", .default = NA_character_)),
+    test_df |> mutate(y = case_when(x == "a" ~ "z", .default = NA_character_))
+  )
+})
+
 test_that("some errors", {
   test_df <- tibble(
     x1 = c("a", "a", "b", "a", "c"),

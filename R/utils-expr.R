@@ -227,7 +227,8 @@ translate <- function(
   if (
     length(expr) == 1 &&
       is.character(expr) &&
-      startsWith(expr, ".__tidypolars__across_fn")
+      # isTRUE() because startsWith() returns NA for NA_character_.
+      isTRUE(startsWith(expr, ".__tidypolars__across_fn"))
   ) {
     col_name <- gsub(".__tidypolars__across_fn.*---", "", expr)
     expr <- gsub("---.*", "", expr)

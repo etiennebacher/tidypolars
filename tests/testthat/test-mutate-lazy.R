@@ -137,6 +137,16 @@ test_that("%in% works with untyped NA", {
   )
 })
 
+test_that("scalar NA_character_ works", {
+  test_df <- tibble(x = c("a", "b"))
+  test_pl <- as_polars_lf(test_df)
+
+  expect_equal_lazy(
+    test_pl |> mutate(y = NA_character_),
+    test_df |> mutate(y = NA_character_)
+  )
+})
+
 test_that("can overwrite existing variables", {
   test_df <- as_tibble(iris)
   test_pl <- as_polars_lf(test_df)

@@ -116,6 +116,14 @@ test_that("missing values can be matched", {
       mutate(y = case_match(x, c("a", NA_character_) ~ 1L, .default = 2L)) |>
       suppressWarnings()
   )
+
+  expect_equal_lazy(
+    test_pl |>
+      mutate(y = case_match(x, NA_character_ ~ 1L, .default = 2L)),
+    test_df |>
+      mutate(y = case_match(x, NA_character_ ~ 1L, .default = 2L)) |>
+      suppressWarnings()
+  )
 })
 
 test_that("some errors", {

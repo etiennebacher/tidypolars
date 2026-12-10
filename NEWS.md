@@ -73,8 +73,9 @@
 
 * Better support for `desc()` when used in other functions (#434).
 
-* `case_match()` and `%in%` now match missing values consistently with dplyr
-  (#421, @Yousa-Mirage).
+* `case_match()` now matches missing values like `dplyr`, `%in%` works when the
+  left-hand side is a value (e.g. `NA %in% x`), and scalar `NA_character_` no
+  longer errors (#421, @Yousa-Mirage).
 
 * Preserve grouping metadata for `head()` and `tail()` (#424, @Yousa-Mirage).
 
