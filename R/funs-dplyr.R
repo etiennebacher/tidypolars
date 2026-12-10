@@ -96,7 +96,7 @@ pl_desc_dplyr <- function(x) {
   -(x$rank(method = "dense")$cast(pl$Int64))
 }
 
-pl_shift_dplyr <- function(x, n, default, order_by, direction, env) {
+shift_expr <- function(x, n, default, order_by, direction, env) {
   n <- polars_expr_to_r(n)
   check_number_whole(n, min = 0, call = env)
   n <- vctrs::vec_cast(n, integer(), call = env)
@@ -147,7 +147,7 @@ pl_first_dplyr <- function(
 
 pl_lag_dplyr <- function(x, n = 1, default = NULL, order_by = NULL, ...) {
   check_empty_dots(...)
-  pl_shift_dplyr(
+  shift_expr(
     x,
     n,
     default,
@@ -176,7 +176,7 @@ pl_last_dplyr <- function(
 
 pl_lead_dplyr <- function(x, n = 1, default = NULL, order_by = NULL, ...) {
   check_empty_dots(...)
-  pl_shift_dplyr(
+  shift_expr(
     x,
     n,
     default,
