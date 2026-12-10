@@ -444,6 +444,137 @@ test_that("seq_len() works", {
   )
 })
 
+test_that("sequences can use the current group size", {
+  test_df <- tibble(g = c("a", "b", "a", "a"))
+  test_pl <- as_polars_lf(test_df)
+
+  expect_equal_lazy(
+    test_pl |> mutate(i = seq_len(n()), j = 1:n(), k = n():1),
+    test_df |> mutate(i = seq_len(n()), j = 1:n(), k = n():1)
+  )
+  expect_equal_lazy(
+    test_pl |> group_by(g) |> mutate(i = seq_len(n()), j = 1:n(), k = n():1),
+    test_df |> group_by(g) |> mutate(i = seq_len(n()), j = 1:n(), k = n():1)
+  )
+  expect_equal_lazy(
+    test_pl |> mutate(i = seq_len(n()), j = 1:n(), k = n():1, .by = g),
+    test_df |> mutate(i = seq_len(n()), j = 1:n(), k = n():1, .by = g)
+  )
+  offset <- 0L
+  expect_equal_lazy(
+    test_pl |> mutate(i = seq_len(dplyr::n()), j = offset:(n() - 1L), .by = g),
+    test_df |> mutate(i = seq_len(dplyr::n()), j = offset:(n() - 1L), .by = g)
+  )
+  expect_both_error(
+    test_pl |> mutate(i = seq_len(-n())),
+    test_df |> mutate(i = seq_len(-n()))
+  )
+})
+
+test_that("sequences preserve empty input semantics", {
+  test_df <- tibble(g = character())
+  test_pl <- as_polars_lf(test_df)
+
+  expect_equal_lazy(
+    test_pl |> mutate(i = seq_len(n())),
+    test_df |> mutate(i = seq_len(n()))
+  )
+  expect_equal_lazy(
+    test_pl |> mutate(i = seq_len(n()), .by = g),
+    test_df |> mutate(i = seq_len(n()), .by = g)
+  )
+  expect_both_error(
+    test_pl |> mutate(i = 1:n()),
+    test_df |> mutate(i = 1:n())
+  )
+})
+
+test_that("sequences have the same type as in R", {
+  test_df <- tibble(g = c("a", "b", "a", "a"))
+  test_pl <- as_polars_lf(test_df)
+
+  # expect_equal_lazy() treats integers and doubles as equal, so compare the types.
+  expect_identical(
+    test_pl |>
+      mutate(i = seq_len(n()), j = 1:n(), k = n():1, .by = g) |>
+      mutate(l = seq_len(4)) |>
+      as_tibble() |>
+      lapply(typeof),
+    test_df |>
+      mutate(i = seq_len(n()), j = 1:n(), k = n():1, .by = g) |>
+      mutate(l = seq_len(4)) |>
+      lapply(typeof)
+  )
+
+  # A fractional start gives a double range.
+  test_df <- tibble(g = "a")
+  test_pl <- as_polars_lf(test_df)
+  expect_identical(
+    test_pl |>
+      mutate(i = 1.5:n(), j = 1:n()) |>
+      as_tibble() |>
+      lapply(typeof),
+    test_df |>
+      mutate(i = 1.5:n(), j = 1:n()) |>
+      lapply(typeof)
+  )
+  expect_equal_lazy(
+    test_pl |> mutate(i = 1.5:n(), j = 1:n()),
+    test_df |> mutate(i = 1.5:n(), j = 1:n())
+  )
+})
+
+test_that("seq_len() errors on negative dynamic lengths when aggregating", {
+  test_df <- tibble(g = c("a", "b", "a", "a"))
+  test_pl <- as_polars_lf(test_df)
+
+  expect_both_error(
+    test_pl |> summarize(s = sum(seq_len(n() - 5L))),
+    test_df |> summarize(s = sum(seq_len(n() - 5L)))
+  )
+})
+
+test_that("ranges use caller objects and give priority to columns", {
+  test_df <- tibble(x = c(5L, 5L, 5L, 5L))
+  test_pl <- as_polars_lf(test_df)
+  lower <- 1L
+  upper <- 4L
+
+  expect_equal_lazy(
+    test_pl |> mutate(i = lower:upper, j = 1:abs(-upper), k = -1:2),
+    test_df |> mutate(i = lower:upper, j = 1:abs(-upper), k = -1:2)
+  )
+
+  # `x` is a column, so the caller object of the same name must not be used.
+  x <- 4L
+  expect_both_error(
+    test_pl |> mutate(i = 1:x),
+    test_df |> mutate(i = 1:x)
+  )
+})
+
+test_that("dynamic sequences work in filter() and summarize()", {
+  test_df <- tibble(g = c("a", "b", "a", "a"), x = 1:4)
+  test_pl <- as_polars_lf(test_df)
+
+  expect_equal_lazy(
+    test_pl |> filter(1:n() <= 2, .by = g),
+    test_df |> filter(1:n() <= 2, .by = g)
+  )
+  expect_equal_lazy(
+    test_pl |> filter(seq_len(n()) == n(), .by = g),
+    test_df |> filter(seq_len(n()) == n(), .by = g)
+  )
+  expect_equal_lazy(
+    test_pl |>
+      summarize(s = sum(seq_len(n())), m = max(n():1), .by = g) |>
+      arrange(g),
+    test_df |>
+      summarize(s = sum(seq_len(n())), m = max(n():1), .by = g) |>
+      arrange(g)
+  )
+})
+
 test_that("anyNA() works", {
   test_df <- tibble(x = 1:4, y = c(1:3, NA))
   test_pl <- as_polars_lf(test_df)
