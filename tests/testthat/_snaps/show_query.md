@@ -138,8 +138,14 @@
       as_polars_df(mtcars)$
         with_columns(
           foo = pl$col("mpg")$
+            cast(pl$dtype_of(pl$coalesce(pl$col("mpg"), pl$lit(large))))$
             is_in(
-              pl$lit(large)$implode()$cast(pl$dtype_of(pl$col("mpg"))$wrap_in_list()),
+              pl$lit(large)$
+                implode()$
+                cast(
+                  pl$dtype_of(pl$coalesce(pl$col("mpg"), pl$lit(large)))$
+                    wrap_in_list()
+                ),
               nulls_equal = TRUE
             )
         )
@@ -152,10 +158,14 @@
       as_polars_df(mtcars)$
         with_columns(
           foo = pl$col("mpg")$
+            cast(pl$dtype_of(pl$coalesce(pl$col("mpg"), pl$lit(runif(200)))))$
             is_in(
               pl$lit(runif(200))$
                 implode()$
-                cast(pl$dtype_of(pl$col("mpg"))$wrap_in_list()),
+                cast(
+                  pl$dtype_of(pl$coalesce(pl$col("mpg"), pl$lit(runif(200))))$
+                    wrap_in_list()
+                ),
               nulls_equal = TRUE
             )
         )
@@ -388,8 +398,14 @@
       as_polars_df(mtcars)$
         with_columns(
           foo = pl$col("mpg")$
+            cast(pl$dtype_of(pl$coalesce(pl$col("mpg"), pl$lit(1:200))))$
             is_in(
-              pl$lit(1:200)$implode()$cast(pl$dtype_of(pl$col("mpg"))$wrap_in_list()),
+              pl$lit(1:200)$
+                implode()$
+                cast(
+                  pl$dtype_of(pl$coalesce(pl$col("mpg"), pl$lit(1:200)))$
+                    wrap_in_list()
+                ),
               nulls_equal = TRUE
             )
         )
@@ -410,10 +426,20 @@
       as_polars_df(mtcars)$
         with_columns(
           foo = pl$col("mpg")$
+            cast(
+              pl$dtype_of(
+                pl$coalesce(pl$col("mpg"), pl$lit(`<numeric of length 200>`))
+              )
+            )$
             is_in(
               pl$lit(`<numeric of length 200>`)$
                 implode()$
-                cast(pl$dtype_of(pl$col("mpg"))$wrap_in_list()),
+                cast(
+                  pl$dtype_of(
+                    pl$coalesce(pl$col("mpg"), pl$lit(`<numeric of length 200>`))
+                  )$
+                    wrap_in_list()
+                ),
               nulls_equal = TRUE
             )
         )
@@ -884,13 +910,23 @@
     Output
       dat$with_columns(
         ins = pl$col("grp")$
+          cast(pl$dtype_of(pl$coalesce(pl$col("grp"), pl$lit("a"))))$
           is_in(
-            pl$lit("a")$implode()$cast(pl$dtype_of(pl$col("grp"))$wrap_in_list()),
+            pl$lit("a")$
+              implode()$
+              cast(
+                pl$dtype_of(pl$coalesce(pl$col("grp"), pl$lit("a")))$wrap_in_list()
+              ),
             nulls_equal = TRUE
           ),
         notin = pl$col("grp")$
+          cast(pl$dtype_of(pl$coalesce(pl$col("grp"), pl$lit("a"))))$
           is_in(
-            pl$lit("a")$implode()$cast(pl$dtype_of(pl$col("grp"))$wrap_in_list()),
+            pl$lit("a")$
+              implode()$
+              cast(
+                pl$dtype_of(pl$coalesce(pl$col("grp"), pl$lit("a")))$wrap_in_list()
+              ),
             nulls_equal = TRUE
           )$
           not()

@@ -76,7 +76,7 @@ test_that("logical ops +, -, *, / work", {
   )
 })
 
-test_that("%in operator works", {
+test_that("%in% operator works", {
   test_df <- tibble(
     x1 = c("a", "a", "foo", "a", "c"),
     x2 = c(2, 1, 5, 3, 1),
@@ -92,6 +92,34 @@ test_that("%in operator works", {
   expect_equal_lazy(
     mutate(test_pl, x = x1 %in% letters & x2 < 3),
     mutate(test_df, x = x1 %in% letters & x2 < 3)
+  )
+})
+
+test_that("%in% compares values in their common type", {
+  test_df <- tibble(
+    int = c(1L, NA, 2L),
+    chr = c("a", NA, "b"),
+    date = as.Date(c("2024-01-01", NA, "2024-01-02"))
+  )
+  test_pl <- as_polars_lf(test_df)
+
+  expect_equal_lazy(
+    test_pl |>
+      mutate(
+        frac = int %in% 1.5,
+        frac_lhs = 1.5 %in% int,
+        dbl = int %in% c(1, NA),
+        chr_lhs = "b" %in% chr,
+        date_chr = date %in% "2024-01-02"
+      ),
+    test_df |>
+      mutate(
+        frac = int %in% 1.5,
+        frac_lhs = 1.5 %in% int,
+        dbl = int %in% c(1, NA),
+        chr_lhs = "b" %in% chr,
+        date_chr = date %in% "2024-01-02"
+      )
   )
 })
 

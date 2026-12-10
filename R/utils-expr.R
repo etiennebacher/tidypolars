@@ -497,10 +497,7 @@ translate <- function(
               if (is.list(rhs)) {
                 rhs <- unlist(rhs)
               }
-              lhs$is_in(
-                rhs$implode()$cast(pl$dtype_of(lhs)$wrap_in_list()),
-                nulls_equal = TRUE
-              )
+              is_in_expr(lhs, rhs)
             },
             error = function(e) {
               if (inherits(e, "rlang_error")) {
@@ -1122,6 +1119,18 @@ as_lit_expr <- function(x) {
   } else {
     pl$lit(x)
   }
+}
+
+# Translation of `x %in% table`. Polars requires both sides to have the same
+# type, so like match() in R, we compare them in their common type. Casting one
+# side to the type of the other would be wrong.
+# pl$coalesce() is only used to get the supertype of both sides.
+is_in_expr <- function(x, table) {
+  supertype <- pl$dtype_of(pl$coalesce(x, table))
+  x$cast(supertype)$is_in(
+    table$implode()$cast(supertype$wrap_in_list()),
+    nulls_equal = TRUE
+  )
 }
 
 # When we translate components of a call, we cannot tell in advance what should
