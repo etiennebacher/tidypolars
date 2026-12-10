@@ -142,6 +142,30 @@ test_that("summary functions accept R vectors and caller objects", {
   )
 })
 
+test_that("summary functions work without data arguments", {
+  test_df <- tibble(x = 1:3)
+  test_pl <- as_polars_df(test_df)
+
+  expect_equal(
+    test_pl |> mutate(total = sum(), total_na_rm = sum(na.rm = TRUE)),
+    test_df |> mutate(total = sum(), total_na_rm = sum(na.rm = TRUE))
+  )
+  expect_equal(
+    suppressWarnings(
+      test_pl |> mutate(maximum = max(), minimum = min(na.rm = TRUE))
+    ),
+    suppressWarnings(
+      test_df |> mutate(maximum = max(), minimum = min(na.rm = TRUE))
+    )
+  )
+  expect_snapshot(
+    {
+      test_pl |> mutate(maximum = max())
+      test_pl |> mutate(minimum = min())
+    }
+  )
+})
+
 test_that("summary functions handle na.rm and var() handles use", {
   test_df <- tibble(
     grp = rep(c("a", "b"), each = 3),

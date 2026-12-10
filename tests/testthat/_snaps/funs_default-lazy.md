@@ -1,3 +1,24 @@
+# summary functions work without data arguments
+
+    Code
+      compute(current)
+    Condition
+      Warning:
+      No non-missing arguments to `max()`; returning `-Inf`.
+      Warning:
+      No non-missing arguments to `min()`; returning `Inf`.
+    Output
+      shape: (3, 2)
+      ┌─────┬─────────┐
+      │ x   ┆ minimum │
+      │ --- ┆ ---     │
+      │ i32 ┆ f64     │
+      ╞═════╪═════════╡
+      │ 1   ┆ inf     │
+      │ 2   ┆ inf     │
+      │ 3   ┆ inf     │
+      └─────┴─────────┘
+
 # invalid na.rm arguments error
 
     Code

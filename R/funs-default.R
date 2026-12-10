@@ -255,6 +255,7 @@ pl_max <- function(..., na.rm = FALSE) {
   check_bool(na.rm)
   x <- check_rowwise_dots(...)
   if (length(x$expr) == 0) {
+    cli_warn("No non-missing arguments to {.fn max}; returning {.code -Inf}.")
     return(pl$lit(-Inf))
   }
   if (isTRUE(x$is_rowwise)) {
@@ -333,6 +334,7 @@ pl_min <- function(..., na.rm = FALSE) {
   check_bool(na.rm)
   x <- check_rowwise_dots(...)
   if (length(x$expr) == 0) {
+    cli_warn("No non-missing arguments to {.fn min}; returning {.code Inf}.")
     return(pl$lit(Inf))
   }
   if (isTRUE(x$is_rowwise)) {
