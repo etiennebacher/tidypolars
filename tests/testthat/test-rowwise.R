@@ -53,6 +53,42 @@ test_that("basic behavior with statistical functions works", {
   )
 })
 
+test_that("vector literals are used in full in each row", {
+  test_df <- tibble(x = c(1L, 5L, 2L)) |>
+    rowwise()
+  test_pl <- as_polars_df(test_df) |>
+    rowwise()
+  lower <- 1L
+  upper <- 4L
+
+  # as_tibble() doesn't restore the rowwise class of tidypolars output, so
+  # compare with an ungrouped tibble.
+  expect_equal(
+    test_pl |>
+      mutate(
+        sum_x = sum(x, 1:3),
+        max_x = max(x, 1:3),
+        min_x = min(x, 0:2),
+        sum_na = sum(x, c(1L, NA)),
+        sum_na_rm = sum(x, c(1L, NA), na.rm = TRUE),
+        sum_lit = sum(1:3),
+        max_obj = max(lower, upper)
+      ) |>
+      ungroup(),
+    test_df |>
+      mutate(
+        sum_x = sum(x, 1:3),
+        max_x = max(x, 1:3),
+        min_x = min(x, 0:2),
+        sum_na = sum(x, c(1L, NA)),
+        sum_na_rm = sum(x, c(1L, NA), na.rm = TRUE),
+        sum_lit = sum(1:3),
+        max_obj = max(lower, upper)
+      ) |>
+      ungroup()
+  )
+})
+
 test_that("basic behavior with all() and any() works", {
   # Note: the default behavior with only NA is different between R (and therefore
   # dplyr) and polars:

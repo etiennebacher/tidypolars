@@ -1087,12 +1087,34 @@ check_rowwise_dots <- function(...) {
     lapply(unname(dots), \(x) if (is.list(x)) x else list(x)),
     recursive = FALSE
   )
+
+  # R values of literals (e.g. `1:3` or `lower`), NULL for other expressions.
+  values <- lapply(dots, \(x) {
+    value <- polars_expr_to_r(x)
+    if (is_polars_expr(value)) NULL else value
+  })
+  is_literal <- !vapply(values, is.null, FUN.VALUE = logical(1L))
   dots <- lapply(dots, as_lit_expr)
-  if (isTRUE(is_rowwise) && length(dots) > 0) {
-    out <- pl$concat_list(!!!dots)
+
+  # If all inputs are literals, the result is the same in every row so we can
+  # use the non-rowwise aggregation.
+  if (isTRUE(is_rowwise) && length(dots) > 0 && !all(is_literal)) {
+    # Every row must use the full vector literal, e.g. `max(x, 1:3)` is the
+    # max of `x`, 1, 2 and 3 in each row.
+    dots <- Map(
+      \(x, value, literal) {
+        if (literal && length(value) != 1) pl$lit(value)$implode() else x
+      },
+      dots,
+      values,
+      is_literal
+    )
+    out <- pl$concat_list(!!!unname(dots))
   } else {
+    is_rowwise <- FALSE
     out <- dots
   }
+
   list(is_rowwise = is_rowwise, expr = out)
 }
 
