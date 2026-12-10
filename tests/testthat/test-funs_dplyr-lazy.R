@@ -882,21 +882,70 @@ test_that("lag() and lead() accept explicit NULL arguments", {
   )
 })
 
-test_that("lag() and lead() accept non-integer defaults with Int64 columns", {
+test_that("lag() and lead() accept large defaults with Int64 columns", {
+  # Int64 columns are converted to doubles in R.
   test_df <- tibble(x = c(1, 2, 3))
   test_pl <- as_polars_lf(test_df)$with_columns(pl$col("x")$cast(pl$Int64))
 
   expect_equal_lazy(
     test_pl |>
       mutate(
-        y = dplyr::lag(x, default = 2.5),
-        z = dplyr::lead(x, default = 2.5)
+        y = dplyr::lag(x, default = 2^40),
+        z = dplyr::lead(x, default = 2^40)
       ),
     test_df |>
       mutate(
-        y = dplyr::lag(x, default = 2.5),
-        z = dplyr::lead(x, default = 2.5)
+        y = dplyr::lag(x, default = 2^40),
+        z = dplyr::lead(x, default = 2^40)
       )
+  )
+})
+
+test_that("lag() and lead() cast default to the type of x", {
+  test_df <- tibble(int = 1:3, dbl = c(1.5, 2.5, 3.5), lgl = c(TRUE, FALSE, NA))
+  test_pl <- as_polars_lf(test_df)
+
+  out <- test_pl |>
+    mutate(
+      a = dplyr::lag(int, default = 2),
+      b = dplyr::lead(int, default = TRUE),
+      c = dplyr::lag(dbl, default = 1L),
+      d = dplyr::lead(lgl, default = NA)
+    )
+  expect_equal_lazy(
+    out,
+    test_df |>
+      mutate(
+        a = dplyr::lag(int, default = 2),
+        b = dplyr::lead(int, default = TRUE),
+        c = dplyr::lag(dbl, default = 1L),
+        d = dplyr::lead(lgl, default = NA)
+      )
+  )
+  expect_type(pull(out, a), "integer")
+  expect_type(pull(out, b), "integer")
+  expect_type(pull(out, c), "double")
+  expect_type(pull(out, d), "logical")
+})
+
+test_that("lag() and lead() error when default can't be cast to the type of x", {
+  # Unlike dplyr, we let Polars check the type of `default` to avoid collecting
+  # the schema of the data. Polars accepts some casts that dplyr doesn't (e.g.
+  # numbers to strings) but errors on those that would lose information.
+  test_pl <- tibble(int = 1:3, fct = factor(c("a", "b", "a"))) |>
+    as_polars_lf()
+
+  expect_snapshot_lazy(
+    test_pl |> mutate(y = dplyr::lag(int, default = "a")),
+    error = TRUE
+  )
+  expect_snapshot_lazy(
+    test_pl |> mutate(y = dplyr::lead(int, default = 1.5)),
+    error = TRUE
+  )
+  expect_snapshot_lazy(
+    test_pl |> mutate(y = dplyr::lag(fct, default = 1L)),
+    error = TRUE
   )
 })
 

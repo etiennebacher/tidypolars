@@ -96,37 +96,6 @@ pl_desc_dplyr <- function(x) {
   -(x$rank(method = "dense")$cast(pl$Int64))
 }
 
-shift_expr <- function(x, n, default, order_by, direction, env) {
-  n <- polars_expr_to_r(n)
-  check_number_whole(n, min = 0, call = env)
-  default <- polars_expr_to_r(default)
-  order_by <- polars_expr_to_r(order_by)
-
-  # The translator wraps explicit NULL arguments in a list.
-  if (identical(default, list(NULL))) {
-    default <- NULL
-  }
-  if (identical(order_by, list(NULL))) {
-    order_by <- NULL
-  }
-
-  # Don't check that `default` has the same type as `x` because this would
-  # require the schema of the data.
-  if (!is.null(default) && !is_polars_expr(default)) {
-    vctrs::vec_check_size(default, size = 1L, call = env)
-  }
-
-  out <- if (is.null(default)) {
-    x$shift(direction * n)
-  } else {
-    x$shift(direction * n, fill_value = as_lit_expr(default))
-  }
-  if (!is.null(order_by)) {
-    attr(out, "order_by") <- order_by
-  }
-  out
-}
-
 pl_first_dplyr <- function(
   x,
   order_by = NULL,
@@ -479,6 +448,48 @@ pl_when_any_dplyr <- function(..., na_rm, size) {
 }
 
 # Utils ---------------------------------------------------
+
+shift_expr <- function(x, n, default, order_by, direction, env) {
+  n <- polars_expr_to_r(n)
+  check_number_whole(n, min = 0, call = env)
+  default <- polars_expr_to_r(default)
+  order_by <- polars_expr_to_r(order_by)
+
+  # The translator wraps explicit NULL arguments in a list.
+  if (identical(default, list(NULL))) {
+    default <- NULL
+  }
+  if (identical(order_by, list(NULL))) {
+    order_by <- NULL
+  }
+
+  if (is.null(default)) {
+    out <- x$shift(direction * n)
+  } else {
+    if (!is_polars_expr(default)) {
+      vctrs::vec_check_size(default, size = 1L, call = env)
+    }
+    fill_value <- as_lit_expr(default)
+
+    # Casting a fractional number to an integer type silently truncates it,
+    # so use "string" as the intermediate type.
+    if (
+      is.double(default) &&
+        !is.object(default) &&
+        isTRUE(default != trunc(default))
+    ) {
+      fill_value <- fill_value$cast(pl$String)
+    }
+
+    # Let Polars error if `default` can't be cast to the type of `x`.
+    fill_value <- fill_value$cast(pl$dtype_of(x), strict = TRUE)
+    out <- x$shift(direction * n, fill_value = fill_value)
+  }
+  if (!is.null(order_by)) {
+    attr(out, "order_by") <- order_by
+  }
+  out
+}
 
 # Extract the "from" and "to" components from the dots in case_*()
 extract_formula_case <- function(dots, env) {
