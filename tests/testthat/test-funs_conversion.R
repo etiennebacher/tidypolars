@@ -16,9 +16,11 @@ test_that("basic behavior works", {
     mutate(test_pl, char2 = as.numeric(char2)),
     mutate(test_df, char2 = as.numeric(char2))
   )
-  expect_snapshot(
+  # Not a snapshot, because the invalid value reported in the error message can
+  # be "a" or "b" with LazyFrames.
+  expect_error(
     mutate(test_pl, char1 = as.integer(char1)),
-    error = TRUE
+    regexp = "conversion from `str` to `i32` failed in column 'char1'"
   )
   expect_snapshot(
     mutate(test_pl, char2 = as.integer(char2)),
