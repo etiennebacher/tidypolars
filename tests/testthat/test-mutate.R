@@ -91,7 +91,7 @@ test_that("%in operator works", {
   )
 })
 
-test_that("can overwrite existin variables", {
+test_that("can overwrite existing variables", {
   test_df <- as_tibble(iris)
   test_pl <- as_polars_df(test_df)
 
@@ -722,5 +722,23 @@ test_that("empty expressions", {
   expect_equal(
     test_pl |> mutate(.by = grp),
     test_df |> mutate(.by = grp)
+  )
+})
+
+test_that("expressions can be unnamed, #425", {
+  test_df <- tibble(x = 1, y = 2)
+  test_pl <- as_polars_df(test_df)
+
+  expect_equal(
+    mutate(test_pl, mean(y)),
+    mutate(test_df, mean(y))
+  )
+  expect_equal(
+    mutate(test_pl, z = 3, mean(y)),
+    mutate(test_df, z = 3, mean(y))
+  )
+  expect_equal(
+    mutate(test_pl, mean(y), z = 3),
+    mutate(test_df, mean(y), z = 3)
   )
 })

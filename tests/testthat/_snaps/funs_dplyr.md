@@ -34,6 +34,41 @@
       ! Error while running function `nth()` in Polars.
       x `n` must be a whole number, not the number 1.5.
 
+# nth() validates optional argument sizes and flags
+
+    Code
+      summarize(test_pl, y = nth(x, 1, default = 1:2))
+    Condition
+      Error in `summarize()`:
+      ! Error while running function `nth()` in Polars.
+      x `default` must have size 1, not size 2.
+
+---
+
+    Code
+      summarize(test_pl, y = nth(x, 1, default = x))
+    Condition
+      Error in `summarize()`:
+      ! cannot reshape array of size 3 into shape (1)
+
+---
+
+    Code
+      summarize(test_pl, y = first(x, order_by = 1))
+    Condition
+      Error in `summarize()`:
+      ! Error while running function `first()` in Polars.
+      x `order_by` must have the same size as `x`, not size 1.
+
+---
+
+    Code
+      summarize(test_pl, y = last(x, na_rm = NA))
+    Condition
+      Error in `summarize()`:
+      ! Error while running function `last()` in Polars.
+      x `na_rm` must be `TRUE` or `FALSE`, not `NA`.
+
 # na_if() works
 
     Code
