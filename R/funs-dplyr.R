@@ -19,10 +19,7 @@ pl_case_match_dplyr <- function(x, ...) {
       as_lit_expr()
 
     # Like in dplyr, `NA` on the left-hand side matches missing values of `x`.
-    condition <- x$is_in(
-      lhs$implode()$cast(pl$dtype_of(x)$wrap_in_list()),
-      nulls_equal = TRUE
-    )
+    condition <- is_in_expr(x, lhs)
     if (is.null(out)) {
       out <- pl$when(condition)$then(rhs)
     } else {

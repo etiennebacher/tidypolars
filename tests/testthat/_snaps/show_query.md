@@ -978,8 +978,13 @@
       dat$with_columns(
         with_default = pl$when(
           pl$col("grp")$
+            cast(pl$dtype_of(pl$coalesce(pl$col("grp"), pl$lit("a"))))$
             is_in(
-              pl$lit("a")$implode()$cast(pl$dtype_of(pl$col("grp"))$wrap_in_list()),
+              pl$lit("a")$
+                implode()$
+                cast(
+                  pl$dtype_of(pl$coalesce(pl$col("grp"), pl$lit("a")))$wrap_in_list()
+                ),
               nulls_equal = TRUE
             )
         )$
@@ -987,16 +992,27 @@
           otherwise(pl$lit("Z")),
         no_default = pl$when(
           pl$col("grp")$
+            cast(pl$dtype_of(pl$coalesce(pl$col("grp"), pl$lit("a"))))$
             is_in(
-              pl$lit("a")$implode()$cast(pl$dtype_of(pl$col("grp"))$wrap_in_list()),
+              pl$lit("a")$
+                implode()$
+                cast(
+                  pl$dtype_of(pl$coalesce(pl$col("grp"), pl$lit("a")))$wrap_in_list()
+                ),
               nulls_equal = TRUE
             )
         )$
           then(pl$lit("A"))$
           when(
             pl$col("grp")$
+              cast(pl$dtype_of(pl$coalesce(pl$col("grp"), pl$lit("b"))))$
               is_in(
-                pl$lit("b")$implode()$cast(pl$dtype_of(pl$col("grp"))$wrap_in_list()),
+                pl$lit("b")$
+                  implode()$
+                  cast(
+                    pl$dtype_of(pl$coalesce(pl$col("grp"), pl$lit("b")))$
+                      wrap_in_list()
+                  ),
                 nulls_equal = TRUE
               )
           )$
