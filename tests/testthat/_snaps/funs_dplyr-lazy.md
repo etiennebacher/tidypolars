@@ -77,6 +77,61 @@
       Error in `compute()`:
       ! lengths don't match: zip node received non-equal length inputs
 
+# lag() and lead() validate arguments
+
+    Code
+      compute(current)
+    Condition
+      Error in `mutate()`:
+      ! Error while running function `dplyr::lag()` in Polars.
+      x `n` must be a whole number larger than or equal to 0, not the number -1.
+
+# lag() and lead() error when default can't be cast to the type of x
+
+    Code
+      compute(current)
+    Condition
+      Error in `compute()`:
+      ! conversion from `str` to `i32` failed in column 'scalar' for 1 out of 1 values: ["a"]
+      Resolved plan until failure:
+      ---> FAILED HERE RESOLVING 'with_columns' failed <---
+      WITH_COLUMNS:
+      [col("int").shift_and_fill([1.0, "a".strict_cast(Int32)]).alias("y")]
+      DF ["int", "fct"]; PROJECT */2 COLUMNS
+      This error occurred with the following context stack:
+      [1] 'with_columns' failed
+
+---
+
+    Code
+      compute(current)
+    Condition
+      Error in `compute()`:
+      ! conversion from `str` to `i32` failed in column 'scalar' for 1 out of 1 values: ["1.5"]
+      Resolved plan until failure:
+      ---> FAILED HERE RESOLVING 'with_columns' failed <---
+      WITH_COLUMNS:
+      [col("int").shift_and_fill([-1.0, "1.5".strict_cast(Int32)]).alias("y")]
+      DF ["int", "fct"]; PROJECT */2 COLUMNS
+      This error occurred with the following context stack:
+      [1] 'with_columns' failed
+
+---
+
+    Code
+      compute(current)
+    Condition
+      Error in `compute()`:
+      ! casting from i32 to cat is not supported.
+      Instead of `.cast(Categorical`, use `.cat.to(Categorical)`.
+      Resolved plan until failure:
+      ---> FAILED HERE RESOLVING 'with_columns' failed <---
+      WITH_COLUMNS:
+      [col("fct").shift_and_fill([1.0, 1.strict_cast(Categorical)]).alias("y")]
+      DF ["int", "fct"]; PROJECT */2 COLUMNS
+      This error occurred with the following context stack:
+      [1] 'with_columns' failed
+
 # near() works
 
     Code

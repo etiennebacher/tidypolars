@@ -73,6 +73,9 @@
 
 * Better support for `desc()` when used in other functions (#434).
 
+* `lag()` and `lead()` now error when `n` is not a non-negative whole number or
+  when `default` doesn't have size 1, like in `dplyr` (#422, @Yousa-Mirage).
+
 * Preserve grouping metadata for `head()` and `tail()` (#424, @Yousa-Mirage).
 
 * `group_by()` without variables now clears the existing group, consistent with

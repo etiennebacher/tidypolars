@@ -78,6 +78,40 @@
       ! lengths don't match: cannot evaluate two Series of different lengths (5 and 2)
       Error originated in expression: '[(col("x")) == (Series[literal])]'
 
+# lag() and lead() validate arguments
+
+    Code
+      mutate(test_pl, y = dplyr::lag(x, n = -1))
+    Condition
+      Error in `mutate()`:
+      ! Error while running function `dplyr::lag()` in Polars.
+      x `n` must be a whole number larger than or equal to 0, not the number -1.
+
+# lag() and lead() error when default can't be cast to the type of x
+
+    Code
+      mutate(test_pl, y = dplyr::lag(int, default = "a"))
+    Condition
+      Error in `mutate()`:
+      ! Invalid operation: conversion from `str` to `i32` failed in column 'scalar' for 1 out of 1 values: ["a"]
+
+---
+
+    Code
+      mutate(test_pl, y = dplyr::lead(int, default = 1.5))
+    Condition
+      Error in `mutate()`:
+      ! Invalid operation: conversion from `str` to `i32` failed in column 'scalar' for 1 out of 1 values: ["1.5"]
+
+---
+
+    Code
+      mutate(test_pl, y = dplyr::lag(fct, default = 1L))
+    Condition
+      Error in `mutate()`:
+      ! casting from i32 to cat is not supported.
+      Instead of `.cast(Categorical`, use `.cat.to(Categorical)`.
+
 # near() works
 
     Code
