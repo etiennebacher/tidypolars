@@ -151,6 +151,13 @@
   in other functions
   ([\#434](https://github.com/etiennebacher/tidypolars/issues/434)).
 
+- [`lag()`](https://dplyr.tidyverse.org/reference/lead-lag.html) and
+  [`lead()`](https://dplyr.tidyverse.org/reference/lead-lag.html) now
+  error when `n` is not a non-negative whole number or when `default`
+  doesn’t have size 1, like in `dplyr`
+  ([\#422](https://github.com/etiennebacher/tidypolars/issues/422),
+  [@Yousa-Mirage](https://github.com/Yousa-Mirage)).
+
 - Preserve grouping metadata for
   [`head()`](https://rdrr.io/r/utils/head.html) and
   [`tail()`](https://rdrr.io/r/utils/head.html)
