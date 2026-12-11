@@ -825,6 +825,10 @@ test_that("lag() and lead() validate arguments", {
   test_df <- tibble(x = 1:4)
   test_pl <- as_polars_lf(test_df)
 
+  expect_snapshot_lazy(
+    test_pl |> mutate(y = dplyr::lag(x, n = -1)),
+    error = TRUE
+  )
   expect_both_error(
     test_pl |> mutate(y = dplyr::lag(x, n = -1)),
     test_df |> mutate(y = dplyr::lag(x, n = -1))

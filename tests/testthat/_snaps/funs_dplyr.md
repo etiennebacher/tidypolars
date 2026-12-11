@@ -78,6 +78,15 @@
       ! lengths don't match: cannot evaluate two Series of different lengths (5 and 2)
       Error originated in expression: '[(col("x")) == (Series[literal])]'
 
+# lag() and lead() validate arguments
+
+    Code
+      mutate(test_pl, y = dplyr::lag(x, n = -1))
+    Condition
+      Error in `mutate()`:
+      ! Error while running function `dplyr::lag()` in Polars.
+      x `n` must be a whole number larger than or equal to 0, not the number -1.
+
 # lag() and lead() error when default can't be cast to the type of x
 
     Code

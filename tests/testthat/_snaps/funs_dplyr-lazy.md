@@ -77,6 +77,15 @@
       Error in `compute()`:
       ! lengths don't match: zip node received non-equal length inputs
 
+# lag() and lead() validate arguments
+
+    Code
+      compute(current)
+    Condition
+      Error in `mutate()`:
+      ! Error while running function `dplyr::lag()` in Polars.
+      x `n` must be a whole number larger than or equal to 0, not the number -1.
+
 # lag() and lead() error when default can't be cast to the type of x
 
     Code
