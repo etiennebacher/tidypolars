@@ -449,13 +449,13 @@ pl_when_any_dplyr <- function(..., na_rm, size) {
 
 # Utils ---------------------------------------------------
 
+# Helper to deduplicate leads and lags creation
 shift_expr <- function(x, n, default, order_by, direction, env) {
   n <- polars_expr_to_r(n)
   check_number_whole(n, min = 0, call = env)
   default <- polars_expr_to_r(default)
   order_by <- polars_expr_to_r(order_by)
 
-  # The translator wraps explicit NULL arguments in a list.
   if (identical(default, list(NULL))) {
     default <- NULL
   }
