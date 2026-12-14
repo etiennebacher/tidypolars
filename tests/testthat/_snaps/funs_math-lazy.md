@@ -9,8 +9,6 @@
       Resolved plan until failure:
       ---> FAILED HERE RESOLVING 'with_columns' <---
       DF ["x"]; PROJECT */1 COLUMNS
-      This error occurred with the following context stack:
-      [1] 'with_columns'
 
 # sort errors when na.last is absent or NA
 
