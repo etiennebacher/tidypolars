@@ -98,8 +98,6 @@
       WITH_COLUMNS:
       [col("int").shift_and_fill([1.0, "a".strict_cast(Int32)]).alias("y")]
       DF ["int", "fct"]; PROJECT */2 COLUMNS
-      This error occurred with the following context stack:
-      [1] 'with_columns' failed
 
 ---
 
@@ -113,8 +111,6 @@
       WITH_COLUMNS:
       [col("int").shift_and_fill([-1.0, "1.5".strict_cast(Int32)]).alias("y")]
       DF ["int", "fct"]; PROJECT */2 COLUMNS
-      This error occurred with the following context stack:
-      [1] 'with_columns' failed
 
 ---
 
@@ -129,8 +125,6 @@
       WITH_COLUMNS:
       [col("fct").shift_and_fill([1.0, 1.strict_cast(Categorical)]).alias("y")]
       DF ["int", "fct"]; PROJECT */2 COLUMNS
-      This error occurred with the following context stack:
-      [1] 'with_columns' failed
 
 # near() works
 

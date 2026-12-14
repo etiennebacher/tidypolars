@@ -16,8 +16,6 @@
       Resolved plan until failure:
       ---> FAILED HERE RESOLVING 'with_columns' <---
       DF ["x", "y", "z"]; PROJECT */3 COLUMNS
-      This error occurred with the following context stack:
-      [1] 'with_columns'
 
 # using [[ sign works
 
@@ -37,6 +35,4 @@
       Resolved plan until failure:
       ---> FAILED HERE RESOLVING 'with_columns' <---
       DF ["x", "y", "z"]; PROJECT */3 COLUMNS
-      This error occurred with the following context stack:
-      [1] 'with_columns'
 

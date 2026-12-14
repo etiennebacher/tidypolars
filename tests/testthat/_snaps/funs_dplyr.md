@@ -93,7 +93,7 @@
       mutate(test_pl, y = dplyr::lag(int, default = "a"))
     Condition
       Error in `mutate()`:
-      ! Invalid operation: conversion from `str` to `i32` failed in column 'scalar' for 1 out of 1 values: ["a"]
+      ! conversion from `str` to `i32` failed in column 'scalar' for 1 out of 1 values: ["a"]
 
 ---
 
@@ -101,7 +101,7 @@
       mutate(test_pl, y = dplyr::lead(int, default = 1.5))
     Condition
       Error in `mutate()`:
-      ! Invalid operation: conversion from `str` to `i32` failed in column 'scalar' for 1 out of 1 values: ["1.5"]
+      ! conversion from `str` to `i32` failed in column 'scalar' for 1 out of 1 values: ["1.5"]
 
 ---
 
