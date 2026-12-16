@@ -1079,16 +1079,42 @@ check_rowwise_dots <- function(...) {
   dots[["__tidypolars__env"]] <- NULL
   dots[["__tidypolars__expr_uses_col"]] <- NULL
   dots[["__tidypolars__caller"]] <- NULL
-  dots <- unlist(dots)
-  if (isTRUE(is_rowwise)) {
-    out <- pl$concat_list(!!!dots)
+
+  # `c(x, y)` is translated to a list of expressions, so flatten lists. Don't
+  # use unlist() on everything because it would split R vectors (e.g. `1:3`)
+  # into scalars.
+  dots <- unlist(
+    lapply(unname(dots), \(x) if (is.list(x)) x else list(x)),
+    recursive = FALSE
+  )
+
+  # R values of literals (e.g. `1:3` or `lower`), NULL for other expressions.
+  values <- lapply(dots, \(x) {
+    value <- polars_expr_to_r(x)
+    if (is_polars_expr(value)) NULL else value
+  })
+  is_literal <- !vapply(values, is.null, FUN.VALUE = logical(1L))
+  dots <- lapply(dots, as_lit_expr)
+
+  # If all inputs are literals, the result is the same in every row so we can
+  # use the non-rowwise aggregation.
+  if (isTRUE(is_rowwise) && length(dots) > 0 && !all(is_literal)) {
+    # Every row must use the full vector literal, e.g. `max(x, 1:3)` is the
+    # max of `x`, 1, 2 and 3 in each row.
+    dots <- Map(
+      \(x, value, literal) {
+        if (literal && length(value) != 1) pl$lit(value)$implode() else x
+      },
+      dots,
+      values,
+      is_literal
+    )
+    out <- pl$concat_list(!!!unname(dots))
   } else {
-    if (is.list(dots)) {
-      out <- dots[[1]]
-    } else {
-      out <- dots
-    }
+    is_rowwise <- FALSE
+    out <- dots
   }
+
   list(is_rowwise = is_rowwise, expr = out)
 }
 
