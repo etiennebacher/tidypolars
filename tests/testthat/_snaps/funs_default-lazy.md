@@ -1,3 +1,33 @@
+# summary functions work without data arguments
+
+    Code
+      compute(current)
+    Condition
+      Warning:
+      No non-missing arguments to `max()`; returning `-Inf`.
+      Warning:
+      No non-missing arguments to `min()`; returning `Inf`.
+    Output
+      shape: (3, 2)
+      ┌─────┬─────────┐
+      │ x   ┆ minimum │
+      │ --- ┆ ---     │
+      │ i32 ┆ f64     │
+      ╞═════╪═════════╡
+      │ 1   ┆ inf     │
+      │ 2   ┆ inf     │
+      │ 3   ┆ inf     │
+      └─────┴─────────┘
+
+# invalid na.rm arguments error
+
+    Code
+      compute(current)
+    Condition
+      Error in `summarize()`:
+      ! Error while running function `mean()` in Polars.
+      x `na.rm` must be `TRUE` or `FALSE`, not a <polars_expr> object.
+
 # var() doesn't work with `use = 'all.obs'`
 
     Code

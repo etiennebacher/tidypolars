@@ -72,6 +72,302 @@ test_that("mean() handles trim", {
   )
 })
 
+test_that("summary functions handle positional arguments", {
+  test_df <- tibble(
+    grp = rep(c("a", "b"), each = 6),
+    x = c(1, 2, 3, 4, 5, 100, 2, 3, 4, 5, 6, 200),
+    y = c(6, 5, 4, 3, 2, 1, 7, 6, 5, 4, 3, 2)
+  )
+  test_pl <- as_polars_lf(test_df)
+
+  expect_equal_lazy(
+    test_pl |>
+      summarize(
+        total = sum(x, y, 1),
+        maximum = max(x, y, 150),
+        minimum = min(x, y, 0),
+        covariance = var(x, y),
+        .by = grp
+      ) |>
+      arrange(grp),
+    test_df |>
+      summarize(
+        total = sum(x, y, 1),
+        maximum = max(x, y, 150),
+        minimum = min(x, y, 0),
+        covariance = var(x, y),
+        .by = grp
+      )
+  )
+
+  expect_equal_lazy(
+    test_pl |>
+      mutate(
+        total = sum(x, y, 1),
+        maximum = max(x, y, 150),
+        minimum = min(x, y, 0)
+      ),
+    test_df |>
+      mutate(
+        total = sum(x, y, 1),
+        maximum = max(x, y, 150),
+        minimum = min(x, y, 0)
+      )
+  )
+})
+
+test_that("summary functions accept R vectors and caller objects", {
+  test_df <- tibble(x = c(1L, 5L, 2L))
+  test_pl <- as_polars_lf(test_df)
+  lower <- 1L
+  upper <- 4L
+
+  expect_equal_lazy(
+    test_pl |>
+      mutate(
+        total = sum(1:3),
+        total_x = sum(x, 1:3),
+        total_range = sum(lower:upper),
+        maximum = max(1:3),
+        maximum_x = max(x, 1:3),
+        maximum_obj = max(lower, upper),
+        minimum = min(lower:upper)
+      ),
+    test_df |>
+      mutate(
+        total = sum(1:3),
+        total_x = sum(x, 1:3),
+        total_range = sum(lower:upper),
+        maximum = max(1:3),
+        maximum_x = max(x, 1:3),
+        maximum_obj = max(lower, upper),
+        minimum = min(lower:upper)
+      )
+  )
+})
+
+test_that("summary functions work without data arguments", {
+  test_df <- tibble(x = 1:3)
+  test_pl <- as_polars_lf(test_df)
+
+  expect_equal_lazy(
+    test_pl |> mutate(total = sum(), total_na_rm = sum(na.rm = TRUE)),
+    test_df |> mutate(total = sum(), total_na_rm = sum(na.rm = TRUE))
+  )
+  expect_equal_lazy(
+    suppressWarnings(
+      test_pl |> mutate(maximum = max(), minimum = min(na.rm = TRUE))
+    ),
+    suppressWarnings(
+      test_df |> mutate(maximum = max(), minimum = min(na.rm = TRUE))
+    )
+  )
+  expect_snapshot_lazy(
+    {
+      test_pl |> mutate(maximum = max())
+      test_pl |> mutate(minimum = min())
+    }
+  )
+})
+
+test_that("summary functions ignore NULL arguments", {
+  test_df <- tibble(x = c(1L, 5L, 2L), y = c(4L, NA, 0L))
+  test_pl <- as_polars_lf(test_df)
+  null_obj <- NULL
+
+  expect_equal_lazy(
+    test_pl |>
+      mutate(
+        total = sum(x, NULL),
+        total_obj = sum(null_obj, x),
+        total_c = sum(c(x, NULL), c(x, null_obj)),
+        total_na = sum(x, y, NULL),
+        total_na_rm = sum(x, y, NULL, na.rm = TRUE),
+        maximum = max(x, NULL),
+        minimum = min(x, null_obj),
+        total_null = sum(NULL, null_obj)
+      ),
+    test_df |>
+      mutate(
+        total = sum(x, NULL),
+        total_obj = sum(null_obj, x),
+        total_c = sum(c(x, NULL), c(x, null_obj)),
+        total_na = sum(x, y, NULL),
+        total_na_rm = sum(x, y, NULL, na.rm = TRUE),
+        maximum = max(x, NULL),
+        minimum = min(x, null_obj),
+        total_null = sum(NULL, null_obj)
+      )
+  )
+
+  # as_tibble() doesn't restore the rowwise class of tidypolars output, so
+  # compare with an ungrouped tibble.
+  expect_equal_lazy(
+    test_pl |>
+      rowwise() |>
+      mutate(
+        total = sum(x, y, NULL),
+        maximum = max(x, y, null_obj, na.rm = TRUE),
+        minimum = min(c(x, NULL)),
+        total_null = sum(NULL)
+      ),
+    test_df |>
+      rowwise() |>
+      mutate(
+        total = sum(x, y, NULL),
+        maximum = max(x, y, null_obj, na.rm = TRUE),
+        minimum = min(c(x, NULL)),
+        total_null = sum(NULL)
+      ) |>
+      ungroup()
+  )
+
+  for (test_input in list(test_pl, rowwise(test_pl))) {
+    expect_warning(
+      out <- test_input |> mutate(maximum = max(NULL)),
+      "returning `-Inf`"
+    )
+    expect_equal_lazy(
+      out,
+      test_df |> mutate(maximum = -Inf)
+    )
+    expect_warning(
+      out <- test_input |> mutate(minimum = min(null_obj)),
+      "returning `Inf`"
+    )
+    expect_equal_lazy(
+      out,
+      test_df |> mutate(minimum = Inf)
+    )
+  }
+})
+
+test_that("summary functions handle nested c() calls", {
+  test_df <- tibble(x = c(1L, 5L, 2L), y = c(4L, NA, 0L))
+  test_pl <- as_polars_lf(test_df)
+  vec <- 6:8
+
+  expect_equal_lazy(
+    test_pl |>
+      mutate(
+        total = sum(c(x, c(x, y)), na.rm = TRUE),
+        total_na = sum(c(x, c(x, y))),
+        total_vec = sum(c(x, c(vec, c(x, 1:3)))),
+        maximum = max(c(x, c(x, 7L))),
+        minimum = min(x, c(x, c(x, c(NULL, -1L))))
+      ),
+    test_df |>
+      mutate(
+        total = sum(c(x, c(x, y)), na.rm = TRUE),
+        total_na = sum(c(x, c(x, y))),
+        total_vec = sum(c(x, c(vec, c(x, 1:3)))),
+        maximum = max(c(x, c(x, 7L))),
+        minimum = min(x, c(x, c(x, c(NULL, -1L))))
+      )
+  )
+
+  # as_tibble() doesn't restore the rowwise class of tidypolars output, so
+  # compare with an ungrouped tibble.
+  expect_equal_lazy(
+    test_pl |>
+      rowwise() |>
+      mutate(
+        total = sum(c(x, c(x, y)), na.rm = TRUE),
+        total_na = sum(c(x, c(x, y))),
+        total_vec = sum(c(x, c(vec, c(x, 1:3)))),
+        maximum = max(c(x, c(x, 7L))),
+        minimum = min(x, c(x, c(x, c(NULL, -1L))))
+      ),
+    test_df |>
+      rowwise() |>
+      mutate(
+        total = sum(c(x, c(x, y)), na.rm = TRUE),
+        total_na = sum(c(x, c(x, y))),
+        total_vec = sum(c(x, c(vec, c(x, 1:3)))),
+        maximum = max(c(x, c(x, 7L))),
+        minimum = min(x, c(x, c(x, c(NULL, -1L))))
+      ) |>
+      ungroup()
+  )
+})
+
+test_that("summary functions handle na.rm and var() handles use", {
+  test_df <- tibble(
+    grp = rep(c("a", "b"), each = 3),
+    x = c(1, NA, 3, 4, 5, NA),
+    y = c(3, 2, 1, NA, 2, 3)
+  )
+  test_pl <- as_polars_lf(test_df)
+
+  expect_equal_lazy(
+    test_pl |>
+      summarize(
+        total = sum(x, y, na.rm = TRUE),
+        maximum = max(x, y, na.rm = TRUE),
+        minimum = min(x, y, na.rm = TRUE),
+        average = mean(x, na.rm = TRUE),
+        median = median(x, TRUE),
+        std_dev = sd(x, TRUE),
+        variance = var(x, NULL, TRUE),
+        covariance = var(x, y, TRUE, "pairwise.complete.obs"),
+        .by = grp
+      ) |>
+      arrange(grp),
+    test_df |>
+      summarize(
+        total = sum(x, y, na.rm = TRUE),
+        maximum = max(x, y, na.rm = TRUE),
+        minimum = min(x, y, na.rm = TRUE),
+        average = mean(x, na.rm = TRUE),
+        median = median(x, TRUE),
+        std_dev = sd(x, TRUE),
+        variance = var(x, NULL, TRUE),
+        covariance = var(x, y, TRUE, "pairwise.complete.obs"),
+        .by = grp
+      )
+  )
+})
+
+test_that("invalid na.rm arguments error", {
+  test_df <- tibble(
+    grp = rep(1:2, each = 3),
+    x = c(1, NA, 3, 4, 5, NA),
+    flag = rep(c(TRUE, FALSE, TRUE), 2)
+  )
+  test_pl <- as_polars_lf(test_df)
+
+  expect_error_lazy(
+    summarize(test_pl, out = sum(x, na.rm = flag), .by = grp),
+    "`na.rm` must be"
+  )
+  expect_error_lazy(
+    summarize(test_pl, out = max(x, na.rm = flag), .by = grp),
+    "`na.rm` must be"
+  )
+  expect_error_lazy(
+    summarize(test_pl, out = min(x, na.rm = flag), .by = grp),
+    "`na.rm` must be"
+  )
+  expect_error_lazy(
+    summarize(test_pl, out = median(x, na.rm = flag), .by = grp),
+    "`na.rm` must be"
+  )
+  expect_error_lazy(
+    summarize(test_pl, out = sd(x, na.rm = flag), .by = grp),
+    "`na.rm` must be"
+  )
+  expect_error_lazy(
+    summarize(test_pl, out = var(x, na.rm = flag), .by = grp),
+    "`na.rm` must be"
+  )
+
+  # mean.default() also uses isTRUE() and silently ignores invalid na.rm values.
+  expect_snapshot_lazy(
+    summarize(test_pl, out = mean(x, na.rm = flag), .by = grp),
+    error = TRUE
+  )
+})
+
 test_that("var() doesn't work with `use = 'all.obs'`", {
   test_df <- tibble(x = c(1, NA, 3, 4, 5, NA))
   test_pl <- as_polars_lf(test_df)
