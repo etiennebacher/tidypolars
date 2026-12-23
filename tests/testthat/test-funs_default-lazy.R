@@ -170,6 +170,78 @@ test_that("summary functions work without data arguments", {
   )
 })
 
+test_that("summary functions ignore NULL arguments", {
+  test_df <- tibble(x = c(1L, 5L, 2L), y = c(4L, NA, 0L))
+  test_pl <- as_polars_lf(test_df)
+  null_obj <- NULL
+
+  expect_equal_lazy(
+    test_pl |>
+      mutate(
+        total = sum(x, NULL),
+        total_obj = sum(null_obj, x),
+        total_c = sum(c(x, NULL), c(x, null_obj)),
+        total_na = sum(x, y, NULL),
+        total_na_rm = sum(x, y, NULL, na.rm = TRUE),
+        maximum = max(x, NULL),
+        minimum = min(x, null_obj),
+        total_null = sum(NULL, null_obj)
+      ),
+    test_df |>
+      mutate(
+        total = sum(x, NULL),
+        total_obj = sum(null_obj, x),
+        total_c = sum(c(x, NULL), c(x, null_obj)),
+        total_na = sum(x, y, NULL),
+        total_na_rm = sum(x, y, NULL, na.rm = TRUE),
+        maximum = max(x, NULL),
+        minimum = min(x, null_obj),
+        total_null = sum(NULL, null_obj)
+      )
+  )
+
+  # as_tibble() doesn't restore the rowwise class of tidypolars output, so
+  # compare with an ungrouped tibble.
+  expect_equal_lazy(
+    test_pl |>
+      rowwise() |>
+      mutate(
+        total = sum(x, y, NULL),
+        maximum = max(x, y, null_obj, na.rm = TRUE),
+        minimum = min(c(x, NULL)),
+        total_null = sum(NULL)
+      ),
+    test_df |>
+      rowwise() |>
+      mutate(
+        total = sum(x, y, NULL),
+        maximum = max(x, y, null_obj, na.rm = TRUE),
+        minimum = min(c(x, NULL)),
+        total_null = sum(NULL)
+      ) |>
+      ungroup()
+  )
+
+  for (test_input in list(test_pl, rowwise(test_pl))) {
+    expect_warning(
+      out <- test_input |> mutate(maximum = max(NULL)),
+      "returning `-Inf`"
+    )
+    expect_equal_lazy(
+      out,
+      test_df |> mutate(maximum = -Inf)
+    )
+    expect_warning(
+      out <- test_input |> mutate(minimum = min(null_obj)),
+      "returning `Inf`"
+    )
+    expect_equal_lazy(
+      out,
+      test_df |> mutate(minimum = Inf)
+    )
+  }
+})
+
 test_that("summary functions handle na.rm and var() handles use", {
   test_df <- tibble(
     grp = rep(c("a", "b"), each = 3),

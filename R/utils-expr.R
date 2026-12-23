@@ -1088,6 +1088,11 @@ check_rowwise_dots <- function(...) {
     recursive = FALSE
   )
 
+  # Like in base R, NULL arguments are ignored, e.g. `sum(x, NULL)` is `sum(x)`.
+  # This must come before as_lit_expr(), which would convert them to missing
+  # values.
+  dots <- Filter(Negate(is_null_constant), dots)
+
   # R values of literals (e.g. `1:3` or `lower`), NULL for other expressions.
   values <- lapply(dots, \(x) {
     value <- polars_expr_to_r(x)
@@ -1137,7 +1142,19 @@ check_pattern <- function(x) {
 polars_constant <- function(x) {
   out <- pl$lit(x)
   attr(out, "original_value") <- x
+  # Setting an attribute to NULL does nothing, so we need a separate marker.
+  if (is.null(x)) {
+    attr(out, "is_null_constant") <- TRUE
+  }
   out
+}
+
+# `NULL` is translated to `list(NULL)`, and an object containing NULL to a
+# constant marked by polars_constant().
+is_null_constant <- function(x) {
+  is.null(x) ||
+    identical(x, list(NULL)) ||
+    isTRUE(attr(x, "is_null_constant"))
 }
 
 # Needed for show_query(): virtually the same as `as_polars_expr(x, as_lit = TRUE)`
