@@ -219,6 +219,19 @@
   ([\#399](https://github.com/etiennebacher/tidypolars/issues/399),
   [@Yousa-Mirage](https://github.com/Yousa-Mirage)).
 
+- Fix multiple-argument handling in
+  [`sum()`](https://rdrr.io/r/base/sum.html),
+  [`max()`](https://rdrr.io/r/base/Extremes.html), and
+  [`min()`](https://rdrr.io/r/base/Extremes.html), including calls with
+  no data arguments
+  ([\#398](https://github.com/etiennebacher/tidypolars/issues/398),
+  [@Yousa-Mirage](https://github.com/Yousa-Mirage)).
+
+- Invalid `na.rm` arguments in summary functions are no longer silently
+  ignored
+  ([\#398](https://github.com/etiennebacher/tidypolars/issues/398),
+  [@Yousa-Mirage](https://github.com/Yousa-Mirage)).
+
 - Fix the function name in deprecation warnings from
   [`sink_csv()`](https://tidypolars.etiennebacher.com/reference/sink_csv.md)
   ([\#393](https://github.com/etiennebacher/tidypolars/issues/393),
