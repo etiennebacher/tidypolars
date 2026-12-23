@@ -242,6 +242,55 @@ test_that("summary functions ignore NULL arguments", {
   }
 })
 
+test_that("summary functions handle nested c() calls", {
+  test_df <- tibble(x = c(1L, 5L, 2L), y = c(4L, NA, 0L))
+  test_pl <- as_polars_lf(test_df)
+  vec <- 6:8
+
+  expect_equal_lazy(
+    test_pl |>
+      mutate(
+        total = sum(c(x, c(x, y)), na.rm = TRUE),
+        total_na = sum(c(x, c(x, y))),
+        total_vec = sum(c(x, c(vec, c(x, 1:3)))),
+        maximum = max(c(x, c(x, 7L))),
+        minimum = min(x, c(x, c(x, c(NULL, -1L))))
+      ),
+    test_df |>
+      mutate(
+        total = sum(c(x, c(x, y)), na.rm = TRUE),
+        total_na = sum(c(x, c(x, y))),
+        total_vec = sum(c(x, c(vec, c(x, 1:3)))),
+        maximum = max(c(x, c(x, 7L))),
+        minimum = min(x, c(x, c(x, c(NULL, -1L))))
+      )
+  )
+
+  # as_tibble() doesn't restore the rowwise class of tidypolars output, so
+  # compare with an ungrouped tibble.
+  expect_equal_lazy(
+    test_pl |>
+      rowwise() |>
+      mutate(
+        total = sum(c(x, c(x, y)), na.rm = TRUE),
+        total_na = sum(c(x, c(x, y))),
+        total_vec = sum(c(x, c(vec, c(x, 1:3)))),
+        maximum = max(c(x, c(x, 7L))),
+        minimum = min(x, c(x, c(x, c(NULL, -1L))))
+      ),
+    test_df |>
+      rowwise() |>
+      mutate(
+        total = sum(c(x, c(x, y)), na.rm = TRUE),
+        total_na = sum(c(x, c(x, y))),
+        total_vec = sum(c(x, c(vec, c(x, 1:3)))),
+        maximum = max(c(x, c(x, 7L))),
+        minimum = min(x, c(x, c(x, c(NULL, -1L))))
+      ) |>
+      ungroup()
+  )
+})
+
 test_that("summary functions handle na.rm and var() handles use", {
   test_df <- tibble(
     grp = rep(c("a", "b"), each = 3),

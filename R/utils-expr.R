@@ -1080,13 +1080,7 @@ check_rowwise_dots <- function(...) {
   dots[["__tidypolars__expr_uses_col"]] <- NULL
   dots[["__tidypolars__caller"]] <- NULL
 
-  # `c(x, y)` is translated to a list of expressions, so flatten lists. Don't
-  # use unlist() on everything because it would split R vectors (e.g. `1:3`)
-  # into scalars.
-  dots <- unlist(
-    lapply(unname(dots), \(x) if (is.list(x)) x else list(x)),
-    recursive = FALSE
-  )
+  dots <- flatten_exprs(dots)
 
   # Like in base R, NULL arguments are ignored, e.g. `sum(x, NULL)` is `sum(x)`.
   # This must come before as_lit_expr(), which would convert them to missing
@@ -1123,6 +1117,16 @@ check_rowwise_dots <- function(...) {
   list(is_rowwise = is_rowwise, expr = out)
 }
 
+# `c(x, y)` is translated to a list of expressions, and `c(x, c(y, z))` to a
+# nested list, so flatten all levels. Don't use a recursive unlist() because it
+# would split R vectors (e.g. `1:3`) into scalars.
+flatten_exprs <- function(x) {
+  unlist(
+    lapply(unname(x), \(el) if (is.list(el)) flatten_exprs(el) else list(el)),
+    recursive = FALSE
+  )
+}
+
 # Modify pattern if case insensitive, return info on whether it should be
 # literal
 check_pattern <- function(x) {
@@ -1149,11 +1153,10 @@ polars_constant <- function(x) {
   out
 }
 
-# `NULL` is translated to `list(NULL)`, and an object containing NULL to a
-# constant marked by polars_constant().
+# `NULL` is translated to `list(NULL)`, which flatten_exprs() converts to NULL. An
+# object containing NULL is translated to a constant marked by polars_constant().
 is_null_constant <- function(x) {
   is.null(x) ||
-    identical(x, list(NULL)) ||
     isTRUE(attr(x, "is_null_constant"))
 }
 
