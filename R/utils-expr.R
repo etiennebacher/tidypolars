@@ -1077,17 +1077,52 @@ check_rowwise_dots <- function(...) {
   dots[["__tidypolars__env"]] <- NULL
   dots[["__tidypolars__expr_uses_col"]] <- NULL
   dots[["__tidypolars__caller"]] <- NULL
-  dots <- unlist(dots)
-  if (isTRUE(is_rowwise)) {
-    out <- pl$concat_list(!!!dots)
+
+  dots <- flatten_exprs(dots)
+
+  # Like in base R, NULL arguments are ignored, e.g. `sum(x, NULL)` is `sum(x)`.
+  # This must come before as_lit_expr(), which would convert them to missing
+  # values.
+  dots <- Filter(Negate(is_null_constant), dots)
+
+  # R values of literals (e.g. `1:3` or `lower`), NULL for other expressions.
+  values <- lapply(dots, \(x) {
+    value <- polars_expr_to_r(x)
+    if (is_polars_expr(value)) NULL else value
+  })
+  is_literal <- !vapply(values, is.null, FUN.VALUE = logical(1L))
+  dots <- lapply(dots, as_lit_expr)
+
+  # If all inputs are literals, the result is the same in every row so we can
+  # use the non-rowwise aggregation.
+  if (isTRUE(is_rowwise) && length(dots) > 0 && !all(is_literal)) {
+    # Every row must use the full vector literal, e.g. `max(x, 1:3)` is the
+    # max of `x`, 1, 2 and 3 in each row.
+    dots <- Map(
+      \(x, value, literal) {
+        if (literal && length(value) != 1) pl$lit(value)$implode() else x
+      },
+      dots,
+      values,
+      is_literal
+    )
+    out <- pl$concat_list(!!!unname(dots))
   } else {
-    if (is.list(dots)) {
-      out <- dots[[1]]
-    } else {
-      out <- dots
-    }
+    is_rowwise <- FALSE
+    out <- dots
   }
+
   list(is_rowwise = is_rowwise, expr = out)
+}
+
+# `c(x, y)` is translated to a list of expressions, and `c(x, c(y, z))` to a
+# nested list, so flatten all levels. Don't use a recursive unlist() because it
+# would split R vectors (e.g. `1:3`) into scalars.
+flatten_exprs <- function(x) {
+  unlist(
+    lapply(unname(x), \(el) if (is.list(el)) flatten_exprs(el) else list(el)),
+    recursive = FALSE
+  )
 }
 
 # Modify pattern if case insensitive, return info on whether it should be
@@ -1109,7 +1144,18 @@ check_pattern <- function(x) {
 polars_constant <- function(x) {
   out <- pl$lit(x)
   attr(out, "original_value") <- x
+  # Setting an attribute to NULL does nothing, so we need a separate marker.
+  if (is.null(x)) {
+    attr(out, "is_null_constant") <- TRUE
+  }
   out
+}
+
+# `NULL` is translated to `list(NULL)`, which flatten_exprs() converts to NULL. An
+# object containing NULL is translated to a constant marked by polars_constant().
+is_null_constant <- function(x) {
+  is.null(x) ||
+    isTRUE(attr(x, "is_null_constant"))
 }
 
 # Needed for show_query(): virtually the same as `as_polars_expr(x, as_lit = TRUE)`
