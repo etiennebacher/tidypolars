@@ -73,6 +73,8 @@
 
 * Better support for `desc()` when used in other functions (#434).
 
+* Support dynamic expressions in `:` ranges and `seq_len()` (#409, @Yousa-Mirage).
+
 * `lag()` and `lead()` now error when `n` is not a non-negative whole number or
   when `default` doesn't have size 1, like in `dplyr` (#422, @Yousa-Mirage).
 
