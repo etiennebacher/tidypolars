@@ -73,6 +73,9 @@
 
 * Better support for `desc()` when used in other functions (#434).
 
+* `case_match()` now matches missing values like `dplyr`, and scalar
+  `NA_character_` no longer errors (#421, @Yousa-Mirage).
+
 * `lag()` and `lead()` now error when `n` is not a non-negative whole number or
   when `default` doesn't have size 1, like in `dplyr` (#422, @Yousa-Mirage).
 
