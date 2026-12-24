@@ -12,7 +12,7 @@
       mutate(test_pl, foo = x * .data$bar)
     Condition
       Error in `mutate()`:
-      ! Column(s) not found: unable to find column "bar"; valid columns: ["x", "y", "z"]
+      ! not found: unable to find column "bar"; valid columns: ["x", "y", "z"]
 
 # using [[ sign works
 
@@ -28,5 +28,5 @@
       mutate(test_pl, foo = x * .data[["bar"]])
     Condition
       Error in `mutate()`:
-      ! Column(s) not found: unable to find column "bar"; valid columns: ["x", "y", "z"]
+      ! not found: unable to find column "bar"; valid columns: ["x", "y", "z"]
 
