@@ -820,6 +820,20 @@ test_that("sequences have the same type as in R", {
   )
 })
 
+test_that("ranges starting from a fractional value in the data are not truncated", {
+  test_df <- tibble(x = c(2.5, 3, 4, 5))
+  test_pl <- as_polars_lf(test_df)
+
+  expect_equal_lazy(
+    test_pl |> mutate(i = (n() / 8):4, j = (max(x) - 0.5):1.5),
+    test_df |> mutate(i = (n() / 8):4, j = (max(x) - 0.5):1.5)
+  )
+  expect_equal_lazy(
+    test_pl |> filter(x %in% min(x):5),
+    test_df |> filter(x %in% min(x):5)
+  )
+})
+
 test_that("seq_len() errors on negative dynamic lengths when aggregating", {
   test_df <- tibble(g = c("a", "b", "a", "a"))
   test_pl <- as_polars_lf(test_df)

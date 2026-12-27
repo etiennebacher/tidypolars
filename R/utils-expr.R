@@ -510,14 +510,17 @@ translate <- function(
             pl$int_range(start = 0L, end = size, dtype = pl$Int32) * step
 
           # Like R, the range is an integer unless `from` is fractional.
-          # Endpoints computed from the data (e.g. `n()`) are assumed to be
-          # whole numbers.
+          # If `from` is computed from the data, we can't know whether it is
+          # fractional (e.g. `min(x)`), so don't cast because this would
+          # truncate the values. The exception is `n()`, which is always whole.
           from_value <- values[[1]]
-          if (
-            is.null(from_value) ||
-              (is.numeric(from_value) &&
-                isTRUE(all(from_value == trunc(from_value))))
-          ) {
+          from_is_whole <- if (is.null(from_value)) {
+            is_call(expr[[2]], "n", ns = c("", "dplyr"))
+          } else {
+            is.numeric(from_value) &&
+              isTRUE(all(from_value == trunc(from_value)))
+          }
+          if (from_is_whole) {
             out <- out$cast(pl$Int32)
           }
           return(out)
