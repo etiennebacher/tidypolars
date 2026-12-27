@@ -213,7 +213,7 @@
       │ 3   ┆ 3       ┆ true     │
       └─────┴─────────┴──────────┘
 
-# seq_len() using group sizes can be replayed
+# sequences using group sizes can be replayed
 
     Code
       compute(current)
@@ -224,18 +224,40 @@
           end = pl$when(pl$len() >= 0L)$then(pl$len() + 1L)$otherwise(NA),
           dtype = pl$Int32
         )$
+          over("g"),
+        j = (
+          pl$lit(1) +
+            pl$int_range(
+              start = 0L,
+              end = (pl$len() - pl$lit(1))$abs()$floor() + 1L,
+              dtype = pl$Int32
+            ) *
+              pl$when(pl$len() >= pl$lit(1))$then(1L)$otherwise(-1L)
+        )$
+          cast(pl$Int32)$
+          over("g"),
+        k = (
+          pl$len() +
+            pl$int_range(
+              start = 0L,
+              end = (pl$lit(1) - pl$len())$abs()$floor() + 1L,
+              dtype = pl$Int32
+            ) *
+              pl$when(pl$lit(1) >= pl$len())$then(1L)$otherwise(-1L)
+        )$
+          cast(pl$Int32)$
           over("g")
       )
-      shape: (3, 2)
-      ┌─────┬─────┐
-      │ g   ┆ i   │
-      │ --- ┆ --- │
-      │ str ┆ i32 │
-      ╞═════╪═════╡
-      │ a   ┆ 1   │
-      │ b   ┆ 1   │
-      │ a   ┆ 2   │
-      └─────┴─────┘
+      shape: (3, 4)
+      ┌─────┬─────┬─────┬─────┐
+      │ g   ┆ i   ┆ j   ┆ k   │
+      │ --- ┆ --- ┆ --- ┆ --- │
+      │ str ┆ i32 ┆ i32 ┆ i32 │
+      ╞═════╪═════╪═════╪═════╡
+      │ a   ┆ 1   ┆ 1   ┆ 2   │
+      │ b   ┆ 1   ┆ 1   ┆ 1   │
+      │ a   ┆ 2   ┆ 2   ┆ 1   │
+      └─────┴─────┴─────┴─────┘
 
 # user-defined functions returning polars expressions are recorded
 

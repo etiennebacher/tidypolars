@@ -468,7 +468,62 @@ translate <- function(
           return(polars_constant(unlist(expr)))
         },
         ":" = {
-          return(eval_tidy(expr, env = caller))
+          # Translate the endpoints first so that columns take precedence over
+          # objects with the same name in the caller environment.
+          bounds <- lapply(
+            as.list(expr[-1]),
+            translate,
+            .data = .data,
+            new_vars = new_vars,
+            env = env,
+            caller = caller,
+            expr_uses_col = expr_uses_col
+          )
+
+          # If both endpoints are known in R (literals or objects from the
+          # caller environment), build the range in R so that it keeps R
+          # semantics and can be used where a vector is expected, e.g.
+          # `x %in% lower:upper`.
+          values <- lapply(bounds, \(x) {
+            if (is_polars_expr(x)) attr(x, "original_value") else x
+          })
+          if (!any(vapply(values, is.null, FUN.VALUE = logical(1L)))) {
+            out <- tryCatch(
+              eval_bare(call2(":", values[[1]], values[[2]])),
+              error = function(e) {
+                cli_abort(
+                  "Error while translating {.code {safe_deparse(expr)}}.",
+                  parent = e,
+                  call = env
+                )
+              }
+            )
+            return(out)
+          }
+
+          # Otherwise, at least one endpoint depends on the data (e.g. `n()`).
+          from <- as_lit_expr(bounds[[1]])
+          to <- as_lit_expr(bounds[[2]])
+          step <- pl$when(to >= from)$then(1L)$otherwise(-1L)
+          size <- (to - from)$abs()$floor() + 1L
+          out <- from +
+            pl$int_range(start = 0L, end = size, dtype = pl$Int32) * step
+
+          # Like R, the range is an integer unless `from` is fractional.
+          # If `from` is computed from the data, we can't know whether it is
+          # fractional (e.g. `min(x)`), so don't cast because this would
+          # truncate the values. The exception is `n()`, which is always whole.
+          from_value <- values[[1]]
+          from_is_whole <- if (is.null(from_value)) {
+            is_call(expr[[2]], "n", ns = c("", "dplyr"))
+          } else {
+            is.numeric(from_value) &&
+              isTRUE(all(from_value == trunc(from_value)))
+          }
+          if (from_is_whole) {
+            out <- out$cast(pl$Int32)
+          }
+          return(out)
         },
         # Both sides can contain arbitrary R code that we evaluate in the caller
         # environment (e.g. `x %in% lower:upper`).

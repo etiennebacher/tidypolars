@@ -111,10 +111,10 @@ test_that("show_query() records magrittr pipe translations", {
   expect_equal_lazy(replay_query(query), query)
 })
 
-test_that("seq_len() using group sizes can be replayed", {
+test_that("sequences using group sizes can be replayed", {
   test_pl <- tibble(g = c("a", "b", "a")) |> as_polars_lf()
   query <- test_pl |>
-    mutate(i = seq_len(n()), .by = g)
+    mutate(i = seq_len(n()), j = 1:n(), k = n():1, .by = g)
 
   expect_snapshot_lazy(show_query(query))
   expect_equal_lazy(replay_query(query), query)
