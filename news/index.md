@@ -151,6 +151,11 @@
   in other functions
   ([\#434](https://github.com/etiennebacher/tidypolars/issues/434)).
 
+- Support dynamic expressions in
+  [`seq_len()`](https://rdrr.io/r/base/seq.html)
+  ([\#409](https://github.com/etiennebacher/tidypolars/issues/409),
+  [@Yousa-Mirage](https://github.com/Yousa-Mirage)).
+
 - [`lag()`](https://dplyr.tidyverse.org/reference/lead-lag.html) and
   [`lead()`](https://dplyr.tidyverse.org/reference/lead-lag.html) now
   error when `n` is not a non-negative whole number or when `default`
