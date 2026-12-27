@@ -88,9 +88,12 @@ pl_dense_rank_dplyr <- function(x) {
   x$rank(method = "dense")
 }
 
+# Equivalent of `-xtfrm(x)` used in dplyr. This approach is better than `-x`
+# because it works for any data type. Like in dplyr, both NA and NaN are sorted
+# last.
 pl_desc_dplyr <- function(x) {
-  attr(x, "descending") <- TRUE
-  x
+  x <- pl$when(is_null_or_nan(x))$then(pl$lit(NULL))$otherwise(x)
+  -(x$rank(method = "dense")$cast(pl$Int64))
 }
 
 pl_first_dplyr <- function(
@@ -112,18 +115,14 @@ pl_first_dplyr <- function(
 
 pl_lag_dplyr <- function(x, n = 1, default = NULL, order_by = NULL, ...) {
   check_empty_dots(...)
-  n <- polars_expr_to_r(n)
-  default <- polars_expr_to_r(default)
-  order_by <- polars_expr_to_r(order_by)
-  if (!is.null(default)) {
-    out <- x$shift(n, fill_value = default)
-  } else {
-    out <- x$shift(n)
-  }
-  if (!is.null(order_by)) {
-    attr(out, "order_by") <- order_by
-  }
-  out
+  shift_expr(
+    x,
+    n,
+    default,
+    order_by,
+    direction = 1L,
+    env = env_from_dots(...)
+  )
 }
 
 pl_last_dplyr <- function(
@@ -145,18 +144,14 @@ pl_last_dplyr <- function(
 
 pl_lead_dplyr <- function(x, n = 1, default = NULL, order_by = NULL, ...) {
   check_empty_dots(...)
-  n <- polars_expr_to_r(n)
-  default <- polars_expr_to_r(default)
-  order_by <- polars_expr_to_r(order_by)
-  if (!is.null(default)) {
-    out <- x$shift(-n, fill_value = default)
-  } else {
-    out <- x$shift(-n)
-  }
-  if (!is.null(order_by)) {
-    attr(out, "order_by") <- order_by
-  }
-  out
+  shift_expr(
+    x,
+    n,
+    default,
+    order_by,
+    direction = -1L,
+    env = env_from_dots(...)
+  )
 }
 
 pl_min_rank_dplyr <- function(x) {
@@ -245,14 +240,12 @@ pl_nth_dplyr <- function(
         call = env_from_dots(...)
       )
     }
-    descending <- isTRUE(attr(order_by, "descending"))
     # Sort NaN keys alongside nulls, while preserving strings such as "NaN".
-    order_by <- pl$when(nth_is_missing(order_by))$then(pl$lit(NULL))$otherwise(
+    order_by <- pl$when(is_null_or_nan(order_by))$then(pl$lit(NULL))$otherwise(
       order_by
     )
     x <- x$sort_by(
       order_by,
-      descending = descending,
       nulls_last = TRUE,
       maintain_order = TRUE
     )
@@ -286,10 +279,12 @@ pl_nth_dplyr <- function(
   out
 }
 
-nth_is_missing <- function(x) {
+is_null_or_nan <- function(x) {
   # is_nan() rejects non-numeric inputs. Only floating-point NaNs are missing;
   # a string containing "NaN" must remain an ordinary value.
-  is_float <- pl$dtype_of(x)$matches(polars::cs$float())
+  # tag the selector to make it replayable in show_query().
+  float_selector <- tag_polars(polars::cs$float(), "polars::cs$float()")
+  is_float <- pl$dtype_of(x)$matches(float_selector)
   x$is_null() | (is_float & x$cast(pl$Float64, strict = FALSE)$is_nan())
 }
 
@@ -453,6 +448,48 @@ pl_when_any_dplyr <- function(..., na_rm, size) {
 }
 
 # Utils ---------------------------------------------------
+
+# Helper to deduplicate leads and lags creation
+shift_expr <- function(x, n, default, order_by, direction, env) {
+  n <- polars_expr_to_r(n)
+  check_number_whole(n, min = 0, call = env)
+  default <- polars_expr_to_r(default)
+  order_by <- polars_expr_to_r(order_by)
+
+  if (identical(default, list(NULL))) {
+    default <- NULL
+  }
+  if (identical(order_by, list(NULL))) {
+    order_by <- NULL
+  }
+
+  if (is.null(default)) {
+    out <- x$shift(direction * n)
+  } else {
+    if (!is_polars_expr(default)) {
+      vctrs::vec_check_size(default, size = 1L, call = env)
+    }
+    fill_value <- as_lit_expr(default)
+
+    # Casting a fractional number to an integer type silently truncates it,
+    # so use "string" as the intermediate type.
+    if (
+      is.double(default) &&
+        !is.object(default) &&
+        isTRUE(default != trunc(default))
+    ) {
+      fill_value <- fill_value$cast(pl$String)
+    }
+
+    # Let Polars error if `default` can't be cast to the type of `x`.
+    fill_value <- fill_value$cast(pl$dtype_of(x), strict = TRUE)
+    out <- x$shift(direction * n, fill_value = fill_value)
+  }
+  if (!is.null(order_by)) {
+    attr(out, "order_by") <- order_by
+  }
+  out
+}
 
 # Extract the "from" and "to" components from the dots in case_*()
 extract_formula_case <- function(dots, env) {

@@ -538,6 +538,98 @@ test_that("dense_rank() works", {
   )
 })
 
+test_that("ranking functions take desc() into account", {
+  test_df <- tibble(
+    grp = c("a", "a", "a", "b", "b", "b", "b"),
+    x = c(1, 2, 3, 10, 20, 20, NA)
+  )
+  test_pl <- as_polars_df(test_df)
+
+  expect_equal(
+    test_pl |>
+      mutate(
+        min_rank = min_rank(desc(x)),
+        dense_rank = dense_rank(desc(x)),
+        row_number = row_number(desc(x))
+      ),
+    test_df |>
+      mutate(
+        min_rank = min_rank(desc(x)),
+        dense_rank = dense_rank(desc(x)),
+        row_number = row_number(desc(x))
+      )
+  )
+
+  expect_equal(
+    test_pl |>
+      group_by(grp) |>
+      mutate(
+        min_rank = min_rank(desc(x)),
+        dense_rank = dense_rank(desc(x)),
+        row_number = row_number(desc(x))
+      ),
+    test_df |>
+      group_by(grp) |>
+      mutate(
+        min_rank = min_rank(desc(x)),
+        dense_rank = dense_rank(desc(x)),
+        row_number = row_number(desc(x))
+      )
+  )
+
+  expect_equal(
+    test_pl |> group_by(grp) |> filter(min_rank(desc(x)) <= 1),
+    test_df |> group_by(grp) |> filter(min_rank(desc(x)) <= 1)
+  )
+})
+
+test_that("ranking functions take desc() into account for non-numeric types", {
+  test_df <- tibble(
+    chr = c("b", "a", "b", NA, "c"),
+    lgl = c(TRUE, FALSE, TRUE, NA, FALSE),
+    date = as.Date(c(
+      "2020-01-02",
+      "2020-01-01",
+      "2020-01-02",
+      NA,
+      "2020-01-03"
+    ))
+  )
+  test_pl <- as_polars_df(test_df)
+
+  for (var in c("chr", "lgl", "date")) {
+    expect_equal(
+      test_pl |>
+        mutate(
+          min_rank = min_rank(desc(.data[[var]])),
+          dense_rank = dense_rank(desc(.data[[var]])),
+          row_number = row_number(desc(.data[[var]]))
+        ),
+      test_df |>
+        mutate(
+          min_rank = min_rank(desc(.data[[var]])),
+          dense_rank = dense_rank(desc(.data[[var]])),
+          row_number = row_number(desc(.data[[var]]))
+        ),
+      info = var
+    )
+  }
+})
+
+test_that("desc() is still taken into account when wrapped in another expression", {
+  test_df <- tibble(x = c(2, 1, 3, NA, 2))
+  test_pl <- as_polars_df(test_df)
+
+  expect_equal(
+    test_pl |> mutate(y = row_number(desc(x) + 0)),
+    test_df |> mutate(y = row_number(desc(x) + 0))
+  )
+  expect_equal(
+    test_pl |> arrange(desc(x) * 1),
+    test_df |> arrange(desc(x) * 1)
+  )
+})
+
 test_that("row_number() works", {
   test_df <- tibble(
     x = c(5, 1, 3, 2, 2, NA),
@@ -722,6 +814,138 @@ test_that("lead() works", {
   expect_equal(
     test_pl |> mutate(x_lead = lead(x, order_by = t, default = 99), .by = g),
     test_df |> mutate(x_lead = lead(x, order_by = t, default = 99), .by = g)
+  )
+})
+
+test_that("lag() and lead() validate arguments", {
+  test_df <- tibble(x = 1:4)
+  test_pl <- as_polars_df(test_df)
+
+  expect_snapshot(
+    test_pl |> mutate(y = dplyr::lag(x, n = -1)),
+    error = TRUE
+  )
+  expect_both_error(
+    test_pl |> mutate(y = dplyr::lag(x, n = -1)),
+    test_df |> mutate(y = dplyr::lag(x, n = -1))
+  )
+  expect_both_error(
+    test_pl |> mutate(y = dplyr::lag(x, n = 1.5)),
+    test_df |> mutate(y = dplyr::lag(x, n = 1.5))
+  )
+  expect_both_error(
+    test_pl |> mutate(y = dplyr::lag(x, n = Inf)),
+    test_df |> mutate(y = dplyr::lag(x, n = Inf))
+  )
+  expect_both_error(
+    test_pl |> mutate(y = dplyr::lead(x, n = -1)),
+    test_df |> mutate(y = dplyr::lead(x, n = -1))
+  )
+
+  expect_equal(
+    test_pl |> mutate(y = dplyr::lag(x, n = 0)),
+    test_df |> mutate(y = dplyr::lag(x, n = 0))
+  )
+  expect_equal(
+    test_pl |> mutate(y = dplyr::lead(x, n = 0)),
+    test_df |> mutate(y = dplyr::lead(x, n = 0))
+  )
+
+  test_df <- tibble(x = c("a", "b"))
+  test_pl <- as_polars_df(test_df)
+
+  expect_equal(
+    test_pl |> mutate(y = dplyr::lag(x, default = "z")),
+    test_df |> mutate(y = dplyr::lag(x, default = "z"))
+  )
+  expect_both_error(
+    test_pl |> mutate(y = dplyr::lag(x, default = c("z", "w"))),
+    test_df |> mutate(y = dplyr::lag(x, default = c("z", "w")))
+  )
+})
+
+test_that("lag() and lead() accept explicit NULL arguments", {
+  test_df <- tibble(x = 1:4)
+  test_pl <- as_polars_df(test_df)
+
+  expect_equal(
+    test_pl |>
+      mutate(
+        y = dplyr::lag(x, default = NULL, order_by = NULL),
+        z = dplyr::lead(x, default = NULL, order_by = NULL)
+      ),
+    test_df |>
+      mutate(
+        y = dplyr::lag(x, default = NULL, order_by = NULL),
+        z = dplyr::lead(x, default = NULL, order_by = NULL)
+      )
+  )
+})
+
+test_that("lag() and lead() accept large defaults with Int64 columns", {
+  # Int64 columns are converted to doubles in R.
+  test_df <- tibble(x = c(1, 2, 3))
+  test_pl <- as_polars_df(test_df)$with_columns(pl$col("x")$cast(pl$Int64))
+
+  expect_equal(
+    test_pl |>
+      mutate(
+        y = dplyr::lag(x, default = 2^40),
+        z = dplyr::lead(x, default = 2^40)
+      ),
+    test_df |>
+      mutate(
+        y = dplyr::lag(x, default = 2^40),
+        z = dplyr::lead(x, default = 2^40)
+      )
+  )
+})
+
+test_that("lag() and lead() cast default to the type of x", {
+  test_df <- tibble(int = 1:3, dbl = c(1.5, 2.5, 3.5), lgl = c(TRUE, FALSE, NA))
+  test_pl <- as_polars_df(test_df)
+
+  out <- test_pl |>
+    mutate(
+      a = dplyr::lag(int, default = 2),
+      b = dplyr::lead(int, default = TRUE),
+      c = dplyr::lag(dbl, default = 1L),
+      d = dplyr::lead(lgl, default = NA)
+    )
+  expect_equal(
+    out,
+    test_df |>
+      mutate(
+        a = dplyr::lag(int, default = 2),
+        b = dplyr::lead(int, default = TRUE),
+        c = dplyr::lag(dbl, default = 1L),
+        d = dplyr::lead(lgl, default = NA)
+      )
+  )
+  expect_type(pull(out, a), "integer")
+  expect_type(pull(out, b), "integer")
+  expect_type(pull(out, c), "double")
+  expect_type(pull(out, d), "logical")
+})
+
+test_that("lag() and lead() error when default can't be cast to the type of x", {
+  # Unlike dplyr, we let Polars check the type of `default` to avoid collecting
+  # the schema of the data. Polars accepts some casts that dplyr doesn't (e.g.
+  # numbers to strings) but errors on those that would lose information.
+  test_pl <- tibble(int = 1:3, fct = factor(c("a", "b", "a"))) |>
+    as_polars_df()
+
+  expect_snapshot(
+    test_pl |> mutate(y = dplyr::lag(int, default = "a")),
+    error = TRUE
+  )
+  expect_snapshot(
+    test_pl |> mutate(y = dplyr::lead(int, default = 1.5)),
+    error = TRUE
+  )
+  expect_snapshot(
+    test_pl |> mutate(y = dplyr::lag(fct, default = 1L)),
+    error = TRUE
   )
 })
 

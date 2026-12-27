@@ -55,26 +55,13 @@ arrange.polars_data_frame <- function(.data, ..., .by_group = FALSE) {
   }) |>
     Filter(Negate(is.null), x = _)
 
-  descending <- vapply(
-    polars_exprs,
-    function(x) {
-      attr(x, "descending") %||% FALSE
-    },
-    FUN.VALUE = logical(1L)
-  )
-
   if (is_grouped && isTRUE(.by_group)) {
     to_sort_with <- c(grps, polars_exprs)
-    descending <- c(rep(FALSE, length(grps)), descending)
   } else {
     to_sort_with <- polars_exprs
   }
 
-  out <- .data$sort(
-    !!!to_sort_with,
-    descending = descending,
-    nulls_last = TRUE
-  )
+  out <- .data$sort(!!!to_sort_with, nulls_last = TRUE)
 
   if (is_grouped) {
     out <- out |>

@@ -6,8 +6,16 @@
       as_polars_lf(mtcars)$
         sort(
           pl$col("cyl"),
-          pl$col("disp"),
-          descending = c(FALSE, TRUE),
+          pl$when(
+            pl$col("disp")$is_null() |
+              pl$dtype_of(pl$col("disp"))$matches(polars::cs$float()) &
+                pl$col("disp")$cast(pl$Float64, strict = FALSE)$is_nan()
+          )$
+            then(pl$lit(NULL))$
+            otherwise(pl$col("disp"))$
+            rank(method = "dense")$
+            cast(pl$Int64)$
+            neg(),
           nulls_last = TRUE
         )$
         unique(
@@ -121,7 +129,6 @@
         sort(
           pl$col("cyl"),
           pl$col("mpg"),
-          descending = c(FALSE, FALSE),
           nulls_last = TRUE
         )
       shape: (32, 3)
@@ -205,6 +212,52 @@
       │ 2   ┆ 2       ┆ true     │
       │ 3   ┆ 3       ┆ true     │
       └─────┴─────────┴──────────┘
+
+# sequences using group sizes can be replayed
+
+    Code
+      compute(current)
+    Output
+      test_pl$with_columns(
+        i = pl$int_range(
+          start = 1L,
+          end = pl$when(pl$len() >= 0L)$then(pl$len() + 1L)$otherwise(NA),
+          dtype = pl$Int32
+        )$
+          over("g"),
+        j = (
+          pl$lit(1) +
+            pl$int_range(
+              start = 0L,
+              end = (pl$len() - pl$lit(1))$abs()$floor() + 1L,
+              dtype = pl$Int32
+            ) *
+              pl$when(pl$len() >= pl$lit(1))$then(1L)$otherwise(-1L)
+        )$
+          cast(pl$Int32)$
+          over("g"),
+        k = (
+          pl$len() +
+            pl$int_range(
+              start = 0L,
+              end = (pl$lit(1) - pl$len())$abs()$floor() + 1L,
+              dtype = pl$Int32
+            ) *
+              pl$when(pl$lit(1) >= pl$len())$then(1L)$otherwise(-1L)
+        )$
+          cast(pl$Int32)$
+          over("g")
+      )
+      shape: (3, 4)
+      ┌─────┬─────┬─────┬─────┐
+      │ g   ┆ i   ┆ j   ┆ k   │
+      │ --- ┆ --- ┆ --- ┆ --- │
+      │ str ┆ i32 ┆ i32 ┆ i32 │
+      ╞═════╪═════╪═════╪═════╡
+      │ a   ┆ 1   ┆ 1   ┆ 2   │
+      │ b   ┆ 1   ┆ 1   ┆ 1   │
+      │ a   ┆ 2   ┆ 2   ┆ 1   │
+      └─────┴─────┴─────┴─────┘
 
 # user-defined functions returning polars expressions are recorded
 
@@ -479,14 +532,6 @@
       ╞═════╪═════╪══════╪═════╪═══╪═════╪═════╪══════╪══════╡
       └─────┴─────┴──────┴─────┴───┴─────┴─────┴──────┴──────┘
 
-# errors in the pipeline are not affected by the recording
-
-    Code
-      compute(current)
-    Condition
-      Error in `compute()`:
-      ! conversion from `str` to `i32` failed in column 'char1' for 1 out of 1 values: ["a"]
-
 # option tidypolars_record_query = FALSE disables the recording
 
     Code
@@ -701,7 +746,6 @@
         sort(
           pl$col("iso3"),
           pl$col("year"),
-          descending = c(FALSE, FALSE),
           nulls_last = TRUE
         )$
         rename(
@@ -919,7 +963,6 @@
         sort(
           pl$col("religion"),
           pl$col("income"),
-          descending = c(FALSE, FALSE),
           nulls_last = TRUE
         )
       shape: (180, 3)
@@ -1194,16 +1237,27 @@
         an = (pl$col("int") > pl$lit(4))$any(ignore_nulls = FALSE),
         na = pl$col("num")$has_nulls(),
         wmn = (pl$col("num")$arg_min() + 1)$first(),
-        wmx = (pl$col("num")$arg_max() + 1)$first()
+        wmx = (pl$col("num")$arg_max() + 1)$first(),
+        sm = pl$col("int")$sum() + pl$col("num")$sum() + pl$lit(1)$sum(),
+        mx = pl$max_horizontal(
+          pl$col("int")$max(),
+          pl$col("num")$max(),
+          pl$lit(10)$max()
+        ),
+        mn = pl$min_horizontal(
+          pl$col("int")$min(),
+          pl$col("num")$min(),
+          pl$lit(0)$min()
+        )
       )
-      shape: (1, 5)
-      ┌──────┬──────┬──────┬─────┬─────┐
-      │ al   ┆ an   ┆ na   ┆ wmn ┆ wmx │
-      │ ---  ┆ ---  ┆ ---  ┆ --- ┆ --- │
-      │ bool ┆ bool ┆ bool ┆ f64 ┆ f64 │
-      ╞══════╪══════╪══════╪═════╪═════╡
-      │ true ┆ true ┆ true ┆ 2.0 ┆ 5.0 │
-      └──────┴──────┴──────┴─────┴─────┘
+      shape: (1, 8)
+      ┌──────┬──────┬──────┬─────┬─────┬──────┬──────┬──────┐
+      │ al   ┆ an   ┆ na   ┆ wmn ┆ wmx ┆ sm   ┆ mx   ┆ mn   │
+      │ ---  ┆ ---  ┆ ---  ┆ --- ┆ --- ┆ ---  ┆ ---  ┆ ---  │
+      │ bool ┆ bool ┆ bool ┆ f64 ┆ f64 ┆ f64  ┆ f64  ┆ f64  │
+      ╞══════╪══════╪══════╪═════╪═════╪══════╪══════╪══════╡
+      │ true ┆ true ┆ true ┆ 2.0 ┆ 5.0 ┆ 25.9 ┆ 10.0 ┆ -2.3 │
+      └──────┴──────┴──────┴─────┴─────┴──────┴──────┴──────┘
 
 # translated base functions: string manipulation
 
@@ -1544,16 +1598,50 @@
           otherwise(pl$col("int")$std(ddof = 1)),
         v = pl$when(pl$col("int")$has_nulls())$
           then(NA)$
-          otherwise(pl$col("int")$var(ddof = 1))
+          otherwise(pl$col("int")$var(ddof = 1)),
+        cv = pl$when(
+          pl$col("int")$
+            filter(pl$col("int")$is_not_null() & pl$col("num")$is_not_null())$
+            len() <
+            2
+        )$
+          then(NA)$
+          otherwise(
+            (
+              (
+                pl$col("int")$
+                  filter(pl$col("int")$is_not_null() & pl$col("num")$is_not_null()) -
+                  pl$col("int")$
+                    filter(pl$col("int")$is_not_null() & pl$col("num")$is_not_null())$
+                    mean()
+              ) *
+                (
+                  pl$col("num")$
+                    filter(pl$col("int")$is_not_null() & pl$col("num")$is_not_null()) -
+                    pl$col("num")$
+                      filter(
+                        pl$col("int")$is_not_null() & pl$col("num")$is_not_null()
+                      )$
+                      mean()
+                )
+            )$
+              sum()/
+              (
+                pl$col("int")$
+                  filter(pl$col("int")$is_not_null() & pl$col("num")$is_not_null())$
+                  len() -
+                  1
+              )
+          )
       )
-      shape: (1, 3)
-      ┌──────┬──────────┬─────┐
-      │ md   ┆ s        ┆ v   │
-      │ ---  ┆ ---      ┆ --- │
-      │ f64  ┆ f64      ┆ f64 │
-      ╞══════╪══════════╪═════╡
-      │ 2.75 ┆ 1.581139 ┆ 2.5 │
-      └──────┴──────────┴─────┘
+      shape: (1, 4)
+      ┌──────┬──────────┬─────┬──────────┐
+      │ md   ┆ s        ┆ v   ┆ cv       │
+      │ ---  ┆ ---      ┆ --- ┆ ---      │
+      │ f64  ┆ f64      ┆ f64 ┆ f64      │
+      ╞══════╪══════════╪═════╪══════════╡
+      │ 2.75 ┆ 1.581139 ┆ 2.5 ┆ 0.716667 │
+      └──────┴──────────┴─────┴──────────┘
 
 # translated stringr functions: detection
 
@@ -1927,7 +2015,6 @@
         sort(
           pl$col("country"),
           pl$col("year"),
-          descending = c(FALSE, FALSE),
           nulls_last = TRUE
         )
       shape: (6, 3)

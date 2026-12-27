@@ -20,7 +20,7 @@
       compute(current)
     Condition
       Error in `compute()`:
-      ! Duplicated column(s): column 'a_c' is duplicate
+      ! duplicate: column 'a_c' is duplicate
       Resolved plan until failure:
       ---> FAILED HERE RESOLVING THIS_NODE <---
       AGGREGATE[maintain_order: false]

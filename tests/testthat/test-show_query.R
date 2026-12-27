@@ -107,6 +107,15 @@ test_that("show_query() records magrittr pipe translations", {
   expect_equal(replay_query(query), query)
 })
 
+test_that("sequences using group sizes can be replayed", {
+  test_pl <- tibble(g = c("a", "b", "a")) |> as_polars_df()
+  query <- test_pl |>
+    mutate(i = seq_len(n()), j = 1:n(), k = n():1, .by = g)
+
+  expect_snapshot(show_query(query))
+  expect_equal(replay_query(query), query)
+})
+
 test_that("user-defined functions returning polars expressions are recorded", {
   pl_standardize <- function(x) {
     (x - x$mean()) / x$std()
@@ -253,9 +262,11 @@ test_that("the query is wrapped at the console width", {
 
 test_that("errors in the pipeline are not affected by the recording", {
   test_pl <- as_polars_df(data.frame(char1 = c("a", "b")))
-  expect_snapshot(
+  # Not a snapshot because the example value reported in the error message
+  # always changes.
+  expect_error(
     mutate(test_pl, char1 = as.integer(char1)),
-    error = TRUE
+    regexp = "conversion from `str` to `i32` failed in column 'char1'"
   )
 })
 
@@ -629,7 +640,10 @@ test_that("translated base functions: aggregations in summarize()", {
       an = any(int > 4),
       na = anyNA(num),
       wmn = which.min(num),
-      wmx = which.max(num)
+      wmx = which.max(num),
+      sm = sum(int, num, 1, na.rm = TRUE),
+      mx = max(int, num, 10, na.rm = TRUE),
+      mn = min(int, num, 0, na.rm = TRUE)
     )
 
   expect_snapshot(show_query(query))
@@ -782,7 +796,12 @@ test_that("translated dplyr functions: reducers in summarize()", {
 test_that("translated stats functions: median, sd, var", {
   dat <- tp_test_frame()
   query <- dat |>
-    summarize(md = median(num, na.rm = TRUE), s = sd(int), v = var(int))
+    summarize(
+      md = median(num, na.rm = TRUE),
+      s = sd(int),
+      v = var(int),
+      cv = var(int, num, TRUE, "pairwise.complete.obs")
+    )
 
   expect_snapshot(show_query(query))
   expect_equal(replay_query(query), query)

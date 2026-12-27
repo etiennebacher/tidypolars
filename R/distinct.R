@@ -2,7 +2,7 @@
 #'
 #' By default, duplicates are looked for in all variables. It is possible to
 #' specify a subset of variables where duplicates should be looked for. It is
-#' also possible to keep either the first occurrence, the last occurence or
+#' also possible to keep either the first occurrence, the last occurrence or
 #' remove all duplicates.
 #'
 #' @inheritParams fill.polars_data_frame

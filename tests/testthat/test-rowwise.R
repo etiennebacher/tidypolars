@@ -22,7 +22,11 @@ test_that("basic behavior with statistical functions works", {
         median2 = median(c(x, y, z), na.rm = TRUE),
         min2 = min(c(x, y, z), na.rm = TRUE),
         max2 = max(c(x, y, z), na.rm = TRUE),
-        sd2 = sd(c(x, y, z), na.rm = TRUE)
+        sd2 = sd(c(x, y, z), na.rm = TRUE),
+        sum_args = sum(x, y, 1, na.rm = TRUE),
+        min_args = min(x, y, 0, na.rm = TRUE),
+        max_args = max(x, y, 10, na.rm = TRUE),
+        sd_values = sd(c(x, y, 10), na.rm = TRUE)
       ),
     test_df |>
       mutate(
@@ -39,9 +43,49 @@ test_that("basic behavior with statistical functions works", {
         median2 = median(c(x, y, z), na.rm = TRUE),
         min2 = min(c(x, y, z), na.rm = TRUE),
         max2 = max(c(x, y, z), na.rm = TRUE),
-        sd2 = sd(c(x, y, z), na.rm = TRUE)
+        sd2 = sd(c(x, y, z), na.rm = TRUE),
+        sum_args = sum(x, y, 1, na.rm = TRUE),
+        min_args = min(x, y, 0, na.rm = TRUE),
+        max_args = max(x, y, 10, na.rm = TRUE),
+        sd_values = sd(c(x, y, 10), na.rm = TRUE)
       ),
     ignore_attr = TRUE
+  )
+})
+
+test_that("vector literals are used in full in each row", {
+  test_df <- tibble(x = c(1L, 5L, 2L)) |>
+    rowwise()
+  test_pl <- as_polars_df(test_df) |>
+    rowwise()
+  lower <- 1L
+  upper <- 4L
+
+  # as_tibble() doesn't restore the rowwise class of tidypolars output, so
+  # compare with an ungrouped tibble.
+  expect_equal(
+    test_pl |>
+      mutate(
+        sum_x = sum(x, 1:3),
+        max_x = max(x, 1:3),
+        min_x = min(x, 0:2),
+        sum_na = sum(x, c(1L, NA)),
+        sum_na_rm = sum(x, c(1L, NA), na.rm = TRUE),
+        sum_lit = sum(1:3),
+        max_obj = max(lower, upper)
+      ) |>
+      ungroup(),
+    test_df |>
+      mutate(
+        sum_x = sum(x, 1:3),
+        max_x = max(x, 1:3),
+        min_x = min(x, 0:2),
+        sum_na = sum(x, c(1L, NA)),
+        sum_na_rm = sum(x, c(1L, NA), na.rm = TRUE),
+        sum_lit = sum(1:3),
+        max_obj = max(lower, upper)
+      ) |>
+      ungroup()
   )
 })
 

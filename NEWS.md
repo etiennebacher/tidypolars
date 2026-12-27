@@ -6,7 +6,7 @@
 
 * Following the change in `polars` 2.0.0, `tidypolars` now uses the streaming engine
   by default. The streaming engine doesn't guarantee the row order of the output,
-  meaning that you should not rely on the row order without explicitly sorting your 
+  meaning that you should not rely on the row order without explicitly sorting your
   data with `arrange()`.
 
 * The following arguments and functions have been removed (they were deprecated
@@ -71,6 +71,13 @@
 
 ## Bug fixes
 
+* Better support for `desc()` when used in other functions (#434).
+
+* Support dynamic expressions in `:` ranges and `seq_len()` (#409, @Yousa-Mirage).
+
+* `lag()` and `lead()` now error when `n` is not a non-negative whole number or
+  when `default` doesn't have size 1, like in `dplyr` (#422, @Yousa-Mirage).
+
 * Preserve grouping metadata for `head()` and `tail()` (#424, @Yousa-Mirage).
 
 * `group_by()` without variables now clears the existing group, consistent with
@@ -96,6 +103,12 @@
 
 * `ifelse()` and `if_else()` now return missing values when their condition is
   missing, consistent with base R and dplyr (#399, @Yousa-Mirage).
+
+* Fix multiple-argument handling in `sum()`, `max()`, and `min()`, including
+  calls with no data arguments (#398, @Yousa-Mirage).
+
+* Invalid `na.rm` arguments in summary functions are no longer silently
+  ignored (#398, @Yousa-Mirage).
 
 * Fix the function name in deprecation warnings from `sink_csv()` (#393, @Yousa-Mirage).
 

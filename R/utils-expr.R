@@ -468,7 +468,62 @@ translate <- function(
           return(polars_constant(unlist(expr)))
         },
         ":" = {
-          return(eval_tidy(expr, env = caller))
+          # Translate the endpoints first so that columns take precedence over
+          # objects with the same name in the caller environment.
+          bounds <- lapply(
+            as.list(expr[-1]),
+            translate,
+            .data = .data,
+            new_vars = new_vars,
+            env = env,
+            caller = caller,
+            expr_uses_col = expr_uses_col
+          )
+
+          # If both endpoints are known in R (literals or objects from the
+          # caller environment), build the range in R so that it keeps R
+          # semantics and can be used where a vector is expected, e.g.
+          # `x %in% lower:upper`.
+          values <- lapply(bounds, \(x) {
+            if (is_polars_expr(x)) attr(x, "original_value") else x
+          })
+          if (!any(vapply(values, is.null, FUN.VALUE = logical(1L)))) {
+            out <- tryCatch(
+              eval_bare(call2(":", values[[1]], values[[2]])),
+              error = function(e) {
+                cli_abort(
+                  "Error while translating {.code {safe_deparse(expr)}}.",
+                  parent = e,
+                  call = env
+                )
+              }
+            )
+            return(out)
+          }
+
+          # Otherwise, at least one endpoint depends on the data (e.g. `n()`).
+          from <- as_lit_expr(bounds[[1]])
+          to <- as_lit_expr(bounds[[2]])
+          step <- pl$when(to >= from)$then(1L)$otherwise(-1L)
+          size <- (to - from)$abs()$floor() + 1L
+          out <- from +
+            pl$int_range(start = 0L, end = size, dtype = pl$Int32) * step
+
+          # Like R, the range is an integer unless `from` is fractional.
+          # If `from` is computed from the data, we can't know whether it is
+          # fractional (e.g. `min(x)`), so don't cast because this would
+          # truncate the values. The exception is `n()`, which is always whole.
+          from_value <- values[[1]]
+          from_is_whole <- if (is.null(from_value)) {
+            is_call(expr[[2]], "n", ns = c("", "dplyr"))
+          } else {
+            is.numeric(from_value) &&
+              isTRUE(all(from_value == trunc(from_value)))
+          }
+          if (from_is_whole) {
+            out <- out$cast(pl$Int32)
+          }
+          return(out)
         },
         # Both sides can contain arbitrary R code that we evaluate in the caller
         # environment (e.g. `x %in% lower:upper`).
@@ -1079,17 +1134,52 @@ check_rowwise_dots <- function(...) {
   dots[["__tidypolars__env"]] <- NULL
   dots[["__tidypolars__expr_uses_col"]] <- NULL
   dots[["__tidypolars__caller"]] <- NULL
-  dots <- unlist(dots)
-  if (isTRUE(is_rowwise)) {
-    out <- pl$concat_list(!!!dots)
+
+  dots <- flatten_exprs(dots)
+
+  # Like in base R, NULL arguments are ignored, e.g. `sum(x, NULL)` is `sum(x)`.
+  # This must come before as_lit_expr(), which would convert them to missing
+  # values.
+  dots <- Filter(Negate(is_null_constant), dots)
+
+  # R values of literals (e.g. `1:3` or `lower`), NULL for other expressions.
+  values <- lapply(dots, \(x) {
+    value <- polars_expr_to_r(x)
+    if (is_polars_expr(value)) NULL else value
+  })
+  is_literal <- !vapply(values, is.null, FUN.VALUE = logical(1L))
+  dots <- lapply(dots, as_lit_expr)
+
+  # If all inputs are literals, the result is the same in every row so we can
+  # use the non-rowwise aggregation.
+  if (isTRUE(is_rowwise) && length(dots) > 0 && !all(is_literal)) {
+    # Every row must use the full vector literal, e.g. `max(x, 1:3)` is the
+    # max of `x`, 1, 2 and 3 in each row.
+    dots <- Map(
+      \(x, value, literal) {
+        if (literal && length(value) != 1) pl$lit(value)$implode() else x
+      },
+      dots,
+      values,
+      is_literal
+    )
+    out <- pl$concat_list(!!!unname(dots))
   } else {
-    if (is.list(dots)) {
-      out <- dots[[1]]
-    } else {
-      out <- dots
-    }
+    is_rowwise <- FALSE
+    out <- dots
   }
+
   list(is_rowwise = is_rowwise, expr = out)
+}
+
+# `c(x, y)` is translated to a list of expressions, and `c(x, c(y, z))` to a
+# nested list, so flatten all levels. Don't use a recursive unlist() because it
+# would split R vectors (e.g. `1:3`) into scalars.
+flatten_exprs <- function(x) {
+  unlist(
+    lapply(unname(x), \(el) if (is.list(el)) flatten_exprs(el) else list(el)),
+    recursive = FALSE
+  )
 }
 
 # Modify pattern if case insensitive, return info on whether it should be
@@ -1111,7 +1201,18 @@ check_pattern <- function(x) {
 polars_constant <- function(x) {
   out <- pl$lit(x)
   attr(out, "original_value") <- x
+  # Setting an attribute to NULL does nothing, so we need a separate marker.
+  if (is.null(x)) {
+    attr(out, "is_null_constant") <- TRUE
+  }
   out
+}
+
+# `NULL` is translated to `list(NULL)`, which flatten_exprs() converts to NULL. An
+# object containing NULL is translated to a constant marked by polars_constant().
+is_null_constant <- function(x) {
+  is.null(x) ||
+    isTRUE(attr(x, "is_null_constant"))
 }
 
 # Needed for show_query(): virtually the same as `as_polars_expr(x, as_lit = TRUE)`

@@ -65,7 +65,7 @@ test_that("'between' helper works", {
 
     expect_equal_lazy(
       inner_join(segments_pl, reference_pl, by) |>
-        arrange(segment_id),
+        arrange(segment_id, reference_id),
       inner_join(segments, reference, by)
     )
 
@@ -76,7 +76,7 @@ test_that("'between' helper works", {
 
     expect_equal_lazy(
       inner_join(segments_pl, reference_pl, by2) |>
-        arrange(segment_id),
+        arrange(segment_id, reference_id),
       inner_join(segments, reference, by2)
     )
   }
@@ -106,7 +106,7 @@ test_that("'within' helper works", {
 
   expect_equal_lazy(
     inner_join(segments_pl, reference_pl, by) |>
-      arrange(segment_id),
+      arrange(segment_id, reference_id),
     inner_join(segments, reference, by)
   )
 
@@ -117,7 +117,7 @@ test_that("'within' helper works", {
 
   expect_equal_lazy(
     inner_join(segments_pl, reference_pl, by2) |>
-      arrange(segment_id),
+      arrange(segment_id, reference_id),
     inner_join(segments, reference, by2)
   )
 })
@@ -147,7 +147,7 @@ test_that("'overlaps' helper works", {
 
     expect_equal_lazy(
       inner_join(segments_pl, reference_pl, by) |>
-        arrange(segment_id),
+        arrange(segment_id, reference_id),
       inner_join(segments, reference, by)
     )
 
@@ -158,7 +158,7 @@ test_that("'overlaps' helper works", {
 
     expect_equal_lazy(
       inner_join(segments_pl, reference_pl, by2) |>
-        arrange(segment_id),
+        arrange(segment_id, reference_id),
       inner_join(segments, reference, by2)
     )
   }

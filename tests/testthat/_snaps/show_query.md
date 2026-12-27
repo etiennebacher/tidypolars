@@ -6,8 +6,16 @@
       as_polars_df(mtcars)$
         sort(
           pl$col("cyl"),
-          pl$col("disp"),
-          descending = c(FALSE, TRUE),
+          pl$when(
+            pl$col("disp")$is_null() |
+              pl$dtype_of(pl$col("disp"))$matches(polars::cs$float()) &
+                pl$col("disp")$cast(pl$Float64, strict = FALSE)$is_nan()
+          )$
+            then(pl$lit(NULL))$
+            otherwise(pl$col("disp"))$
+            rank(method = "dense")$
+            cast(pl$Int64)$
+            neg(),
           nulls_last = TRUE
         )$
         unique(
@@ -75,7 +83,6 @@
         sort(
           pl$col("cyl"),
           pl$col("mpg"),
-          descending = c(FALSE, FALSE),
           nulls_last = TRUE
         )
 
@@ -113,6 +120,42 @@
               closed = "both"
             )
         )
+
+# sequences using group sizes can be replayed
+
+    Code
+      show_query(query)
+    Output
+      test_pl$with_columns(
+        i = pl$int_range(
+          start = 1L,
+          end = pl$when(pl$len() >= 0L)$then(pl$len() + 1L)$otherwise(NA),
+          dtype = pl$Int32
+        )$
+          over("g"),
+        j = (
+          pl$lit(1) +
+            pl$int_range(
+              start = 0L,
+              end = (pl$len() - pl$lit(1))$abs()$floor() + 1L,
+              dtype = pl$Int32
+            ) *
+              pl$when(pl$len() >= pl$lit(1))$then(1L)$otherwise(-1L)
+        )$
+          cast(pl$Int32)$
+          over("g"),
+        k = (
+          pl$len() +
+            pl$int_range(
+              start = 0L,
+              end = (pl$lit(1) - pl$len())$abs()$floor() + 1L,
+              dtype = pl$Int32
+            ) *
+              pl$when(pl$lit(1) >= pl$len())$then(1L)$otherwise(-1L)
+        )$
+          cast(pl$Int32)$
+          over("g")
+      )
 
 # user-defined functions returning polars expressions are recorded
 
@@ -329,14 +372,6 @@
             pl$col("am") == pl$lit(1)
         )
 
-# errors in the pipeline are not affected by the recording
-
-    Code
-      mutate(test_pl, char1 = as.integer(char1))
-    Condition
-      Error in `mutate()`:
-      ! conversion from `str` to `i32` failed in column 'char1' for 2 out of 2 values: ["a", "b"]
-
 # option tidypolars_record_query = FALSE disables the recording
 
     Code
@@ -476,7 +511,6 @@
         sort(
           pl$col("iso3"),
           pl$col("year"),
-          descending = c(FALSE, FALSE),
           nulls_last = TRUE
         )$
         rename(
@@ -580,7 +614,6 @@
         sort(
           pl$col("religion"),
           pl$col("income"),
-          descending = c(FALSE, FALSE),
           nulls_last = TRUE
         )
 
@@ -662,7 +695,6 @@
         sort(
           pl$col("Species"),
           pl$col("Sepal.Width"),
-          descending = c(FALSE, FALSE),
           nulls_last = TRUE
         )
 
@@ -687,7 +719,6 @@
         sort(
           pl$col("Species"),
           pl$col("Sepal.Width"),
-          descending = c(FALSE, FALSE),
           nulls_last = TRUE
         )
 
@@ -712,7 +743,6 @@
         sort(
           pl$col("Species"),
           pl$col("Sepal.Width"),
-          descending = c(FALSE, FALSE),
           nulls_last = TRUE
         )
 
@@ -743,7 +773,6 @@
         sort(
           pl$col("Species"),
           pl$col("Sepal.Width"),
-          descending = c(FALSE, FALSE),
           nulls_last = TRUE
         )
 
@@ -830,7 +859,18 @@
         an = (pl$col("int") > pl$lit(4))$any(ignore_nulls = FALSE),
         na = pl$col("num")$has_nulls(),
         wmn = (pl$col("num")$arg_min() + 1)$first(),
-        wmx = (pl$col("num")$arg_max() + 1)$first()
+        wmx = (pl$col("num")$arg_max() + 1)$first(),
+        sm = pl$col("int")$sum() + pl$col("num")$sum() + pl$lit(1)$sum(),
+        mx = pl$max_horizontal(
+          pl$col("int")$max(),
+          pl$col("num")$max(),
+          pl$lit(10)$max()
+        ),
+        mn = pl$min_horizontal(
+          pl$col("int")$min(),
+          pl$col("num")$min(),
+          pl$lit(0)$min()
+        )
       )
 
 # translated base functions: string manipulation
@@ -1034,7 +1074,41 @@
           otherwise(pl$col("int")$std(ddof = 1)),
         v = pl$when(pl$col("int")$has_nulls())$
           then(NA)$
-          otherwise(pl$col("int")$var(ddof = 1))
+          otherwise(pl$col("int")$var(ddof = 1)),
+        cv = pl$when(
+          pl$col("int")$
+            filter(pl$col("int")$is_not_null() & pl$col("num")$is_not_null())$
+            len() <
+            2
+        )$
+          then(NA)$
+          otherwise(
+            (
+              (
+                pl$col("int")$
+                  filter(pl$col("int")$is_not_null() & pl$col("num")$is_not_null()) -
+                  pl$col("int")$
+                    filter(pl$col("int")$is_not_null() & pl$col("num")$is_not_null())$
+                    mean()
+              ) *
+                (
+                  pl$col("num")$
+                    filter(pl$col("int")$is_not_null() & pl$col("num")$is_not_null()) -
+                    pl$col("num")$
+                      filter(
+                        pl$col("int")$is_not_null() & pl$col("num")$is_not_null()
+                      )$
+                      mean()
+                )
+            )$
+              sum()/
+              (
+                pl$col("int")$
+                  filter(pl$col("int")$is_not_null() & pl$col("num")$is_not_null())$
+                  len() -
+                  1
+              )
+          )
       )
 
 # translated stringr functions: detection
@@ -1232,7 +1306,6 @@
         sort(
           pl$col("country"),
           pl$col("year"),
-          descending = c(FALSE, FALSE),
           nulls_last = TRUE
         )
 
