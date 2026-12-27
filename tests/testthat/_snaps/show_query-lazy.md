@@ -213,6 +213,30 @@
       │ 3   ┆ 3       ┆ true     │
       └─────┴─────────┴──────────┘
 
+# seq_len() using group sizes can be replayed
+
+    Code
+      compute(current)
+    Output
+      test_pl$with_columns(
+        i = pl$int_range(
+          start = 1L,
+          end = pl$when(pl$len() >= 0L)$then(pl$len() + 1L)$otherwise(NA),
+          dtype = pl$Int32
+        )$
+          over("g")
+      )
+      shape: (3, 2)
+      ┌─────┬─────┐
+      │ g   ┆ i   │
+      │ --- ┆ --- │
+      │ str ┆ i32 │
+      ╞═════╪═════╡
+      │ a   ┆ 1   │
+      │ b   ┆ 1   │
+      │ a   ┆ 2   │
+      └─────┴─────┘
+
 # user-defined functions returning polars expressions are recorded
 
     Code
