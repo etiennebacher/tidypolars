@@ -740,6 +740,88 @@ test_that("seq_len() works", {
   )
 })
 
+test_that("seq_len() can use the current group size", {
+  test_df <- tibble(g = c("a", "b", "a", "a"))
+  test_pl <- as_polars_lf(test_df)
+
+  expect_equal_lazy(
+    test_pl |> mutate(i = seq_len(n())),
+    test_df |> mutate(i = seq_len(n()))
+  )
+  expect_equal_lazy(
+    test_pl |> group_by(g) |> mutate(i = seq_len(n())),
+    test_df |> group_by(g) |> mutate(i = seq_len(n()))
+  )
+  expect_equal_lazy(
+    test_pl |> mutate(i = seq_len(n()), .by = g),
+    test_df |> mutate(i = seq_len(n()), .by = g)
+  )
+  expect_equal_lazy(
+    test_pl |> mutate(i = seq_len(dplyr::n()), .by = g),
+    test_df |> mutate(i = seq_len(dplyr::n()), .by = g)
+  )
+  expect_both_error(
+    test_pl |> mutate(i = seq_len(-n())),
+    test_df |> mutate(i = seq_len(-n()))
+  )
+})
+
+test_that("seq_len() preserves empty input semantics", {
+  test_df <- tibble(g = character())
+  test_pl <- as_polars_lf(test_df)
+
+  expect_equal_lazy(
+    test_pl |> mutate(i = seq_len(n())),
+    test_df |> mutate(i = seq_len(n()))
+  )
+  expect_equal_lazy(
+    test_pl |> mutate(i = seq_len(n()), .by = g),
+    test_df |> mutate(i = seq_len(n()), .by = g)
+  )
+})
+
+test_that("seq_len() has the same type as in R", {
+  test_df <- tibble(g = c("a", "b", "a", "a"))
+  test_pl <- as_polars_lf(test_df)
+
+  # expect_equal_lazy() treats integers and doubles as equal, so compare the types.
+  expect_identical(
+    test_pl |>
+      mutate(i = seq_len(n()), .by = g) |>
+      mutate(l = seq_len(4)) |>
+      as_tibble() |>
+      lapply(typeof),
+    test_df |>
+      mutate(i = seq_len(n()), .by = g) |>
+      mutate(l = seq_len(4)) |>
+      lapply(typeof)
+  )
+})
+
+test_that("seq_len() errors on negative dynamic lengths when aggregating", {
+  test_df <- tibble(g = c("a", "b", "a", "a"))
+  test_pl <- as_polars_lf(test_df)
+
+  expect_both_error(
+    test_pl |> summarize(s = sum(seq_len(n() - 5L))),
+    test_df |> summarize(s = sum(seq_len(n() - 5L)))
+  )
+})
+
+test_that("dynamic seq_len() works in filter() and summarize()", {
+  test_df <- tibble(g = c("a", "b", "a", "a"), x = 1:4)
+  test_pl <- as_polars_lf(test_df)
+
+  expect_equal_lazy(
+    test_pl |> filter(seq_len(n()) == n(), .by = g),
+    test_df |> filter(seq_len(n()) == n(), .by = g)
+  )
+  expect_equal_lazy(
+    test_pl |> summarize(s = sum(seq_len(n())), .by = g) |> arrange(g),
+    test_df |> summarize(s = sum(seq_len(n())), .by = g) |> arrange(g)
+  )
+})
+
 test_that("anyNA() works", {
   test_df <- tibble(x = 1:4, y = c(1:3, NA))
   test_pl <- as_polars_lf(test_df)

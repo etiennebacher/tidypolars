@@ -121,6 +121,20 @@
             )
         )
 
+# seq_len() using group sizes can be replayed
+
+    Code
+      show_query(query)
+    Output
+      test_pl$with_columns(
+        i = pl$int_range(
+          start = 1L,
+          end = pl$when(pl$len() >= 0L)$then(pl$len() + 1L)$otherwise(NA),
+          dtype = pl$Int32
+        )$
+          over("g")
+      )
+
 # user-defined functions returning polars expressions are recorded
 
     Code
