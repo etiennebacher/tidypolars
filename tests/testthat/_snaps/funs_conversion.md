@@ -1,3 +1,11 @@
+# basic behavior works
+
+    Code
+      mutate(test_pl, char2 = as.integer(char2))
+    Condition
+      Error in `mutate()`:
+      ! conversion from `str` to `i32` failed in column 'char2' for 1 out of 3 values: ["3.5"]
+
 # as.Date() works for character columns
 
     Code

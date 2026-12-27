@@ -35,9 +35,9 @@ chrono
 csv
 datatypes
 deprecations
-devtools
 downup
 dplyr
+dtype
 dtypes
 equalities
 gcp
@@ -54,11 +54,12 @@ ndjson
 nows
 occurence
 ofccurences
+pasteable
 polars
 pre
 prefiltered
 regexes
-roxygen
+rowwise
 subplans
 tibble
 tidyr
@@ -66,10 +67,8 @@ tidyselect
 tidyverse
 timeunit
 ungrouped
-unlicense
 unnest
 unnested
 upcast
 updown
-vctrs
 zstd

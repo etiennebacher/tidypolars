@@ -1,19 +1,17 @@
 test_that("internally, expressions are correctly split in pools", {
   pl_iris <- as_polars_df(iris)
 
-  result <-
-    # nolint: duplicated_arguments
-    translate_dots(
-      pl_iris,
+  result <- translate_dots(
+    pl_iris,
 
-      x = Sepal.Length * 3,
-      Petal.Length = Petal.Length / x,
-      x = NULL,
-      mean_pl = mean(Petal.Length),
-      foo = Sepal.Width + Petal.Width,
-      env = rlang::current_env(),
-      caller = rlang::current_env()
-    )
+    x = Sepal.Length * 3,
+    Petal.Length = Petal.Length / x,
+    x = NULL,
+    mean_pl = mean(Petal.Length),
+    foo = Sepal.Width + Petal.Width,
+    env = rlang::current_env(),
+    caller = rlang::current_env()
+  )
   expected <- list(
     pool_exprs_1 = list(
       x = pl$col("Sepal.Length") * 3,
@@ -34,16 +32,14 @@ test_that("internally, expressions are correctly split in pools", {
     result$pool_exprs_2$Petal.Length$meta$eq(expected$pool_exprs_2$Petal.Length)
   )
 
-  result <-
-    # nolint: duplicated_arguments
-    translate_dots(
-      pl_iris,
-      x = 1,
-      x = "a",
-      x = NULL,
-      env = rlang::current_env(),
-      caller = rlang::current_env()
-    )
+  result <- translate_dots(
+    pl_iris,
+    x = 1,
+    x = "a",
+    x = NULL,
+    env = rlang::current_env(),
+    caller = rlang::current_env()
+  )
   expected <- list(
     pool_exprs_1 = list(x = pl$lit(1)),
     pool_exprs_2 = list(x = pl$lit("a")),
@@ -61,6 +57,23 @@ test_that("error messages when error in known function is good", {
   )
   expect_snapshot(
     pl_iris |> mutate(foo = dplyr::min_rank()),
+    error = TRUE
+  )
+})
+
+test_that("missing variables in ranges produce errors", {
+  test_pl <- as_polars_df(tibble(x = 1:5))
+
+  expect_snapshot(
+    test_pl |> mutate(in_range = x %in% missing_lower:4),
+    error = TRUE
+  )
+  expect_snapshot(
+    test_pl |> mutate(in_range = x %notin% missing_lower:4),
+    error = TRUE
+  )
+  expect_snapshot(
+    test_pl |> filter(x %in% missing_lower:4),
     error = TRUE
   )
 })

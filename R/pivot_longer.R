@@ -29,7 +29,7 @@
 #'     cols = starts_with("wk"),
 #'     names_to = "week",
 #'     names_prefix = "wk",
-#'     values_to = "rank",
+#'     values_to = "rank"
 #'   )
 pivot_longer.polars_data_frame <- function(
   data,
@@ -39,6 +39,7 @@ pivot_longer.polars_data_frame <- function(
   names_prefix = NULL,
   values_to = "value"
 ) {
+  data <- tag_frame(data, substitute(data))
   check_dots_empty_ignore(
     ...,
     .unsupported = c(
@@ -63,11 +64,11 @@ pivot_longer.polars_data_frame <- function(
     on = on,
     variable_name = names_to,
     value_name = values_to
-  )$sort(index)
+  )
 
   if (!is.null(names_prefix)) {
     out <- out$with_columns(
-      pl$col(!!!names_to)$str$replace(paste0("^", names_prefix), "")
+      pl$col(names_to)$str$replace(paste0("^", names_prefix), "")
     )
   }
 

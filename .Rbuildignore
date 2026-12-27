@@ -16,3 +16,9 @@
 ^flir$
 
 ^jarl\.toml$
+^justfile$
+
+^test\.R$
+^test\.r$
+^AGENTS\.md$
+^CLAUDE\.md$

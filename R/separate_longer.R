@@ -82,6 +82,7 @@ separate_longer_delim_polars <- function(
   delim,
   ...
 ) {
+  data <- tag_frame(data, substitute(data))
   check_polars_data(data)
   rlang::check_dots_empty()
   rlang::check_required(cols)
@@ -101,7 +102,7 @@ separate_longer_delim_polars <- function(
 
   # Cast to string and split each column by delimiter, converting to list
   out <- data$with_columns(
-    pl$col(!!!col_names)$cast(pl$String)$str$split(delim)
+    pl$col(col_names)$cast(pl$String)$str$split(delim)
   )
 
   # Handle multi-column broadcasting and validation
@@ -124,12 +125,8 @@ separate_longer_delim_polars <- function(
   }
 
   # Explode all columns together, catching polars errors for incompatible lengths
-  tryCatch(
-    add_tidypolars_class(out$explode(col_names)),
-    error = function(e) {
-      abort(conditionMessage(e), call = caller_env(4))
-    }
-  )
+  out <- with_polars_errors(out$explode(col_names, empty_as_null = TRUE))
+  add_tidypolars_class(out)
 }
 
 
@@ -142,6 +139,7 @@ separate_longer_position_polars <- function(
   ...,
   keep_empty = FALSE
 ) {
+  data <- tag_frame(data, substitute(data))
   check_polars_data(data)
   rlang::check_dots_empty()
   rlang::check_required(cols)
@@ -155,12 +153,12 @@ separate_longer_position_polars <- function(
   # Pattern: .{1,width} matches 1 to width characters (greedy)
   pattern <- paste0(".{1,", width, "}")
   out <- data$with_columns(
-    pl$col(!!!col_names)$cast(pl$String)$str$extract_all(pattern)
+    pl$col(col_names)$cast(pl$String)$str$extract_all(pattern)
   )
 
   # Handle keep_empty
   if (!keep_empty) {
-    cols <- pl$col(!!!col_names)
+    cols <- pl$col(col_names)
     condition <- cols$is_null() | cols$list$len() > 0
     out <- out$filter(pl$all_horizontal(condition))
   }
@@ -171,12 +169,8 @@ separate_longer_position_polars <- function(
   }
 
   # Explode all columns together, catching polars errors for incompatible lengths
-  tryCatch(
-    add_tidypolars_class(out$explode(col_names)),
-    error = function(e) {
-      abort(conditionMessage(e), call = caller_env(4))
-    }
-  )
+  out <- with_polars_errors(out$explode(col_names, empty_as_null = TRUE))
+  add_tidypolars_class(out)
 }
 
 #' Helper function to handle multi-column explode with broadcasting

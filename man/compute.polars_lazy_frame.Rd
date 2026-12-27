@@ -17,8 +17,7 @@
   comm_subexpr_elim = TRUE,
   cluster_with_columns = TRUE,
   no_optimization = FALSE,
-  engine = c("auto", "in-memory", "streaming"),
-  streaming = FALSE
+  engine = c("auto", "in-memory", "streaming")
 )
 
 \method{collect}{polars_lazy_frame}(
@@ -34,7 +33,6 @@
   cluster_with_columns = TRUE,
   no_optimization = FALSE,
   engine = c("auto", "in-memory", "streaming"),
-  streaming = FALSE,
   .name_repair = "check_unique",
   uint8 = "integer",
   int64 = "double",
@@ -83,15 +81,13 @@ unions (default is \code{TRUE}).}
 \item{engine}{The engine name to use for processing the query. One of the
 followings:
 \itemize{
-\item \code{"auto"} (default): Select the engine automatically. The \code{"in-memory"}
-engine will be selected for most cases.
+\item \code{"auto"} (default): Select the engine automatically. As of \code{tidypolars} 0.20.0,
+the \code{"streaming"} engine will be used by default.
 \item \code{"in-memory"}: Use the in-memory engine.
 \item \code{"streaming"}: Use the streaming engine, usually faster and can handle
-larger-than-memory data.
+larger-than-memory data. This doesn't guarantee the row order of the output,
+so you need to explicitly sort your data if you a specific row order.
 }}
-
-\item{streaming}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Deprecated, use \code{engine}
-instead.}
 
 \item{.name_repair, uint8, int64, date, time, decimal, as_clock_class, ambiguous, non_existent}{Parameters to control the conversion from polars types to R. See
 \code{?polars:::as.data.frame.polars_lazy_frame} for explanations and accepted
@@ -109,7 +105,7 @@ perform computations.
 These two functions differ in their output type:
 \itemize{
 \item \code{compute()} returns a \link[polars:pl__DataFrame]{Polars DataFrame};
-\item \code{collect()} returns a \link[tibble:tibble]{tibble::tibble}. This operation consumes more memory and
+\item \code{collect()} returns a \link[tibble:tibble]{tibble}. This operation consumes more memory and
 takes longer than \code{compute()} because it also needs to convert the data
 from Polars to R.
 }
@@ -133,7 +129,4 @@ dat_lazy |>
   filter(between(Sepal.Length, 5, 6)) |>
   collect()
 \dontshow{\}) # examplesIf}
-}
-\seealso{
-\code{\link[=fetch]{fetch()}} for applying a lazy query on a subset of the data.
 }

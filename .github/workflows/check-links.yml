@@ -1,0 +1,33 @@
+name: Check links
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Link Checker
+        id: lychee
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: |
+            .
+            --max-concurrency 4
+            --max-retries 5
+            --retry-wait-time 5
+            --timeout 30
+            --accept 200,429
+            --exclude 'https://etiennebacher\.r-universe\.dev/tidypolars'
+          fail: true

@@ -1,51 +1,54 @@
+pl_fct_collapse_forcats <- function(.f, ..., other_level = NULL, .data) {
+  check_installed("forcats", reason = "to use `fct_collapse()`.")
+  dots <- lapply(clean_dots(...), polars_expr_to_r)
+  other_level <- polars_expr_to_r(other_level)
+
+  # Only the levels matter here, so let forcats work on those and then apply the
+  # same recoding to the values.
+  old_levels <- get_enum_levels(.f, .data, "fct_collapse")
+  new_values <- forcats::fct_collapse(
+    factor(old_levels, levels = old_levels),
+    !!!dots,
+    other_level = other_level
+  )
+  .f$cast(pl$String)$replace_strict(
+    old_levels,
+    as.character(new_values),
+    return_dtype = pl$Enum(levels(new_values))
+  )
+}
+
 pl_fct_rev_forcats <- function(f, .data) {
-  check_option_factor_to_enum_is_true()
-  cats <- get_cats(f, .data)
-  f$cast(pl$Enum(rev(cats)))
+  old_levels <- get_enum_levels(f, .data, "fct_rev")
+  f$cast(pl$Enum(rev(old_levels)))
 }
-
-pl_fct_collapse_forcats <- function(.f, ..., other_level = NULL) {
-  check_option_factor_to_enum_is_true()
-  dots <- clean_dots(...)
-  .f <- .f$cast(pl$String)
-
-  # Would be cleaner with $replace() but some list values can contain multiple
-  # elements
-  out <- NULL
-  for (i in seq_along(dots)) {
-    clean <- polars_expr_to_r(dots[[i]])
-    if (is.null(out)) {
-      out <- pl$when(.f$is_in(list(clean)))$then(pl$lit(names(dots)[i]))
-    } else {
-      out <- out$when(.f$is_in(list(clean)))$then(pl$lit(names(dots)[i]))
-    }
-  }
-  if (!is.null(other_level)) {
-    out <- out$otherwise(pl$lit(other_level))
-    new_cats <- c(names(dots), other_level)
-  } else {
-    out <- out$otherwise(.f)
-    new_cats <- names(dots)
-  }
-  out$cast(pl$Enum(new_cats))
-}
-
 
 # Utils ------------------------------
 
-get_cats <- function(f, .data) {
-  as.list(.data$select(f$cat$get_categories()), as_series = FALSE)[[1]]
-}
-
-check_option_factor_to_enum_is_true <- function() {
-  val <- isTRUE(getOption("polars.factor_as_enum"))
-  if (!val) {
+# Factor levels are only known for the Enum type: Categoricals share a global
+# pool of categories, so their levels and the order of those are lost.
+get_enum_levels <- function(f, .data, fn_name) {
+  dtype <- tryCatch(
+    .data$select(f)$collect_schema()[[1]],
+    error = function(e) {
+      cli_abort(
+        c(
+          "Can't find the factor levels to use in {.fn {fn_name}}.",
+          "i" = "If the variable was created in the same call, create it in a separate {.fn mutate} first."
+        ),
+        parent = e,
+        class = "tidypolars_error"
+      )
+    }
+  )
+  if (!inherits(dtype, "polars_dtype_enum")) {
     cli_abort(
       c(
-        "x" = "The global option {.code polars.factor_as_enum} is not {.code TRUE}.",
-        "i" = "Using {.pkg forcats} functions in {.pkg tidypolars} without this argument can lead to wrong results.",
-        "i" = "Enable this option with {.code options(polars.factor_as_enum = TRUE)}."
-      )
+        "{.fn {fn_name}} only works on Polars Enum variables, not on type {.val {format(dtype, abbreviated = TRUE)}}.",
+        "i" = "To convert R factors to Enum, use {.code as_polars_df(<data>, factor_as_enum = TRUE)} or {.code as_polars_lf(<data>, factor_as_enum = TRUE)}."
+      ),
+      class = "tidypolars_error"
     )
   }
+  dtype$categories
 }

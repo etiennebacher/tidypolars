@@ -35,6 +35,7 @@ summarize.polars_data_frame <- function(
   .by = NULL,
   .groups = "drop_last"
 ) {
+  .data <- tag_frame(.data, substitute(.data))
   grps <- get_grps(.data, rlang::enquo(.by), env = rlang::current_env())
   mo <- attributes(.data)$maintain_grp_order %||% FALSE
   is_grouped <- !is.null(grps)
@@ -60,7 +61,8 @@ summarize.polars_data_frame <- function(
     .data = .data_for_translation,
     ...,
     env = rlang::current_env(),
-    caller = rlang::caller_env()
+    caller = rlang::caller_env(),
+    auto_name = TRUE
   )
 
   polars_exprs <- lapply(polars_exprs, \(x) {
@@ -87,9 +89,11 @@ summarize.polars_data_frame <- function(
 
     if (length(sub) > 0) {
       if (is_grouped) {
-        .data <- .data$group_by(grps, .maintain_order = mo)$agg(!!!sub)
+        .data <- with_polars_errors(
+          .data$group_by(grps, .maintain_order = mo)$agg(!!!sub)
+        )
       } else {
-        .data <- .data$select(!!!sub)
+        .data <- with_polars_errors(.data$select(!!!sub))
       }
     }
 

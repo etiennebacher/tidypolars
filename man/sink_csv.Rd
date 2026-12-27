@@ -27,9 +27,7 @@ sink_csv(
   simplify_expression = TRUE,
   slice_pushdown = TRUE,
   no_optimization = FALSE,
-  mkdir = FALSE,
-  quote,
-  null_values
+  mkdir = FALSE
 )
 }
 \arguments{
@@ -74,6 +72,8 @@ indistinguishable from a record with one empty field).
 \item \code{"non_numeric"}: This puts quotes around all fields that are non-numeric.
 Namely, when writing a field that does not parse as a valid float or integer,
 then quotes will be used even if they aren't strictly necessary.
+\item \code{"never"}: This never puts quotes around fields, even if that results in
+invalid CSV data (e.g. by not quoting strings containing the separator).
 }}
 
 \item{maintain_order}{Whether maintain the order the data was processed
@@ -101,12 +101,6 @@ is \code{TRUE}).}
 \code{simplify_expression}. Default is \code{FALSE}.}
 
 \item{mkdir}{Recursively create all the directories in the path.}
-
-\item{quote}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Deprecated, use \code{quote_char}
-instead.}
-
-\item{null_values}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Deprecated, use
-\code{null_value} instead.}
 }
 \value{
 The input LazyFrame.
@@ -154,12 +148,12 @@ my_lf <- as_polars_lf(mtcars)
 
 # Split the LazyFrame by key(s) and write each split to a different file:
 out_path <- withr::local_tempdir()
-sink_csv(my_lf, partition_by_key(out_path, by = c("am", "cyl")), mkdir = TRUE)
+sink_csv(my_lf, partition_by(out_path, key = c("am", "cyl")), mkdir = TRUE)
 fs::dir_tree(out_path)
 
 # Split the LazyFrame by max number of rows per file:
 out_path <- withr::local_tempdir()
-sink_csv(my_lf, partition_by_max_size(out_path, max_size = 5), mkdir = TRUE)
+sink_csv(my_lf, partition_by(out_path, max_rows_per_file = 5), mkdir = TRUE)
 fs::dir_tree(out_path) # mtcars has 32 rows so we have 7 output files
 \dontshow{\}) # examplesIf}
 }

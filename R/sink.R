@@ -93,12 +93,12 @@
 #'
 #' # Split the LazyFrame by key(s) and write each split to a different file:
 #' out_path <- withr::local_tempdir()
-#' sink_parquet(my_lf, partition_by_key(out_path, by = c("am", "cyl")), mkdir = TRUE)
+#' sink_parquet(my_lf, partition_by(out_path, key = c("am", "cyl")), mkdir = TRUE)
 #' fs::dir_tree(out_path)
 #'
 #' # Split the LazyFrame by max number of rows per file:
 #' out_path <- withr::local_tempdir()
-#' sink_parquet(my_lf, partition_by_max_size(out_path, max_size = 5), mkdir = TRUE)
+#' sink_parquet(my_lf, partition_by(out_path, max_rows_per_file = 5), mkdir = TRUE)
 #' fs::dir_tree(out_path) # mtcars has 32 rows so we have 7 output files
 sink_parquet <- function(
   .data,
@@ -125,26 +125,28 @@ sink_parquet <- function(
   }
 
   if (isTRUE(no_optimization)) {
-    optimizations <- polars::pl$QueryOptFlags()$no_optimizations()
+    optimizations <- pl$QueryOptFlags()$no_optimizations()
   } else {
-    optimizations <- polars::pl$QueryOptFlags(
+    optimizations <- pl$QueryOptFlags(
       predicate_pushdown = predicate_pushdown,
       projection_pushdown = projection_pushdown,
       simplify_expression = simplify_expression,
-      slice_pushdown = slice_pushdown,
+      slice_pushdown = slice_pushdown
     )
   }
 
-  .data$sink_parquet(
-    path = path,
-    compression = compression,
-    compression_level = compression_level,
-    statistics = statistics,
-    row_group_size = row_group_size,
-    data_page_size = data_page_size,
-    maintain_order = maintain_order,
-    mkdir = mkdir,
-    optimizations = optimizations
+  with_polars_errors(
+    .data$sink_parquet(
+      path = path,
+      compression = compression,
+      compression_level = compression_level,
+      statistics = statistics,
+      row_group_size = row_group_size,
+      data_page_size = data_page_size,
+      maintain_order = maintain_order,
+      mkdir = mkdir,
+      optimizations = optimizations
+    )
   )
 }
 
@@ -180,10 +182,8 @@ sink_parquet <- function(
 #' * `"non_numeric"`: This puts quotes around all fields that are non-numeric.
 #'   Namely, when writing a field that does not parse as a valid float or integer,
 #'   then quotes will be used even if they aren't strictly necessary.
-#' @param quote `r lifecycle::badge("deprecated")` Deprecated, use `quote_char`
-#' instead.
-#' @param null_values `r lifecycle::badge("deprecated")` Deprecated, use
-#' `null_value` instead.
+#' * `"never"`: This never puts quotes around fields, even if that results in
+#'   invalid CSV data (e.g. by not quoting strings containing the separator).
 #'
 #' @inherit sink_parquet params details return
 #' @export
@@ -217,12 +217,12 @@ sink_parquet <- function(
 #'
 #' # Split the LazyFrame by key(s) and write each split to a different file:
 #' out_path <- withr::local_tempdir()
-#' sink_csv(my_lf, partition_by_key(out_path, by = c("am", "cyl")), mkdir = TRUE)
+#' sink_csv(my_lf, partition_by(out_path, key = c("am", "cyl")), mkdir = TRUE)
 #' fs::dir_tree(out_path)
 #'
 #' # Split the LazyFrame by max number of rows per file:
 #' out_path <- withr::local_tempdir()
-#' sink_csv(my_lf, partition_by_max_size(out_path, max_size = 5), mkdir = TRUE)
+#' sink_csv(my_lf, partition_by(out_path, max_rows_per_file = 5), mkdir = TRUE)
 #' fs::dir_tree(out_path) # mtcars has 32 rows so we have 7 output files
 sink_csv <- function(
   .data,
@@ -247,9 +247,7 @@ sink_csv <- function(
   simplify_expression = TRUE,
   slice_pushdown = TRUE,
   no_optimization = FALSE,
-  mkdir = FALSE,
-  quote,
-  null_values
+  mkdir = FALSE
 ) {
   check_dots_empty()
   if (!is_polars_lf(.data)) {
@@ -258,55 +256,39 @@ sink_csv <- function(
 
   rlang::arg_match0(
     quote_style,
-    values = c("necessary", "always", "non_numeric")
+    values = c("necessary", "always", "non_numeric", "never")
   )
 
-  if (!missing(quote)) {
-    lifecycle::deprecate_warn(
-      when = "0.14.0",
-      what = "sink_csv_polars(quote)",
-      details = "Use `quote_char` instead."
-    )
-    quote_char <- quote
-  }
-
-  if (!missing(null_values)) {
-    lifecycle::deprecate_warn(
-      when = "0.14.0",
-      what = "sink_csv_polars(null_values)",
-      details = "Use `null_value` instead."
-    )
-    null_values <- null_values
-  }
-
   if (isTRUE(no_optimization)) {
-    optimizations <- polars::pl$QueryOptFlags()$no_optimizations()
+    optimizations <- pl$QueryOptFlags()$no_optimizations()
   } else {
-    optimizations <- polars::pl$QueryOptFlags(
+    optimizations <- pl$QueryOptFlags(
       predicate_pushdown = predicate_pushdown,
       projection_pushdown = projection_pushdown,
       simplify_expression = simplify_expression,
-      slice_pushdown = slice_pushdown,
+      slice_pushdown = slice_pushdown
     )
   }
 
-  .data$sink_csv(
-    path = path,
-    include_bom = include_bom,
-    include_header = include_header,
-    separator = separator,
-    line_terminator = line_terminator,
-    quote_char = quote_char,
-    batch_size = batch_size,
-    datetime_format = datetime_format,
-    date_format = date_format,
-    time_format = time_format,
-    float_precision = float_precision,
-    null_value = null_value,
-    quote_style = quote_style,
-    maintain_order = maintain_order,
-    optimizations = optimizations,
-    mkdir = mkdir
+  with_polars_errors(
+    .data$sink_csv(
+      path = path,
+      include_bom = include_bom,
+      include_header = include_header,
+      separator = separator,
+      line_terminator = line_terminator,
+      quote_char = quote_char,
+      batch_size = batch_size,
+      datetime_format = datetime_format,
+      date_format = date_format,
+      time_format = time_format,
+      float_precision = float_precision,
+      null_value = null_value,
+      quote_style = quote_style,
+      maintain_order = maintain_order,
+      optimizations = optimizations,
+      mkdir = mkdir
+    )
   )
 }
 
@@ -354,12 +336,12 @@ sink_csv <- function(
 #'
 #' # Split the LazyFrame by key(s) and write each split to a different file:
 #' out_path <- withr::local_tempdir()
-#' sink_ipc(my_lf, partition_by_key(out_path, by = c("am", "cyl")), mkdir = TRUE)
+#' sink_ipc(my_lf, partition_by(out_path, key = c("am", "cyl")), mkdir = TRUE)
 #' fs::dir_tree(out_path)
 #'
 #' # Split the LazyFrame by max number of rows per file:
 #' out_path <- withr::local_tempdir()
-#' sink_ipc(my_lf, partition_by_max_size(out_path, max_size = 5), mkdir = TRUE)
+#' sink_ipc(my_lf, partition_by(out_path, max_rows_per_file = 5), mkdir = TRUE)
 #' fs::dir_tree(out_path) # mtcars has 32 rows so we have 7 output files
 sink_ipc <- function(
   .data,
@@ -384,23 +366,24 @@ sink_ipc <- function(
   rlang::arg_match0(compression, values = c("zstd", "lz4", "uncompressed"))
 
   if (isTRUE(no_optimization)) {
-    optimizations <- polars::pl$QueryOptFlags()$no_optimizations()
+    optimizations <- pl$QueryOptFlags()$no_optimizations()
   } else {
-    optimizations <- polars::pl$QueryOptFlags(
+    optimizations <- pl$QueryOptFlags(
       predicate_pushdown = predicate_pushdown,
       projection_pushdown = projection_pushdown,
       simplify_expression = simplify_expression,
-      slice_pushdown = slice_pushdown,
+      slice_pushdown = slice_pushdown
     )
   }
-
-  .data$sink_ipc(
-    path = path,
-    compat_level = compat_level,
-    compression = compression,
-    maintain_order = maintain_order,
-    optimizations = optimizations,
-    mkdir = mkdir
+  with_polars_errors(
+    .data$sink_ipc(
+      path = path,
+      compat_level = compat_level,
+      compression = compression,
+      maintain_order = maintain_order,
+      optimizations = optimizations,
+      mkdir = mkdir
+    )
   )
 }
 
@@ -441,12 +424,12 @@ sink_ipc <- function(
 #'
 #' # Split the LazyFrame by key(s) and write each split to a different file:
 #' out_path <- withr::local_tempdir()
-#' sink_ndjson(my_lf, partition_by_key(out_path, by = c("am", "cyl")), mkdir = TRUE)
+#' sink_ndjson(my_lf, partition_by(out_path, key = c("am", "cyl")), mkdir = TRUE)
 #' fs::dir_tree(out_path)
 #'
 #' # Split the LazyFrame by max number of rows per file:
 #' out_path <- withr::local_tempdir()
-#' sink_ndjson(my_lf, partition_by_max_size(out_path, max_size = 5), mkdir = TRUE)
+#' sink_ndjson(my_lf, partition_by(out_path, max_rows_per_file = 5), mkdir = TRUE)
 #' fs::dir_tree(out_path) # mtcars has 32 rows so we have 7 output files
 sink_ndjson <- function(
   .data,
@@ -467,20 +450,22 @@ sink_ndjson <- function(
   }
 
   if (isTRUE(no_optimization)) {
-    optimizations <- polars::pl$QueryOptFlags()$no_optimizations()
+    optimizations <- pl$QueryOptFlags()$no_optimizations()
   } else {
-    optimizations <- polars::pl$QueryOptFlags(
+    optimizations <- pl$QueryOptFlags(
       predicate_pushdown = predicate_pushdown,
       projection_pushdown = projection_pushdown,
       simplify_expression = simplify_expression,
-      slice_pushdown = slice_pushdown,
+      slice_pushdown = slice_pushdown
     )
   }
 
-  .data$sink_ndjson(
-    path = path,
-    maintain_order = maintain_order,
-    optimizations = optimizations,
-    mkdir = mkdir
+  with_polars_errors(
+    .data$sink_ndjson(
+      path = path,
+      maintain_order = maintain_order,
+      optimizations = optimizations,
+      mkdir = mkdir
+    )
   )
 }

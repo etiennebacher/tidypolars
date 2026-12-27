@@ -35,14 +35,13 @@
 #' `simplify_expression`. Default is `FALSE`.
 #' @param engine The engine name to use for processing the query. One of the
 #' followings:
-#' - `"auto"` (default): Select the engine automatically. The `"in-memory"`
-#'   engine will be selected for most cases.
+#' - `"auto"` (default): Select the engine automatically. As of `tidypolars` 0.20.0,
+#'   the `"streaming"` engine will be used by default.
 #' - `"in-memory"`: Use the in-memory engine.
 #' - `"streaming"`: Use the streaming engine, usually faster and can handle
-#'   larger-than-memory data.
+#'   larger-than-memory data. This doesn't guarantee the row order of the output,
+#'   so you need to explicitly sort your data if you a specific row order.
 #' @inheritParams slice_tail.polars_data_frame
-#' @param streaming `r lifecycle::badge("deprecated")` Deprecated, use `engine`
-#' instead.
 #'
 #' @param .name_repair,uint8,int64,date,time,decimal,as_clock_class,ambiguous,non_existent Parameters to control the conversion from polars types to R. See
 #' `?polars:::as.data.frame.polars_lazy_frame` for explanations and accepted
@@ -50,7 +49,6 @@
 #'
 #' @return `compute()` returns a Polars DataFrame, `collect()` returns a tibble.
 #' @export
-#' @seealso [fetch()] for applying a lazy query on a subset of the data.
 #' @examplesIf require("dplyr", quietly = TRUE) && require("tidyr", quietly = TRUE)
 #' dat_lazy <- polars::as_polars_df(iris)$lazy()
 #'
@@ -80,44 +78,32 @@ compute.polars_lazy_frame <- function(
   comm_subexpr_elim = TRUE,
   cluster_with_columns = TRUE,
   no_optimization = FALSE,
-  engine = c("auto", "in-memory", "streaming"),
-  streaming = FALSE
+  engine = c("auto", "in-memory", "streaming")
 ) {
+  x <- tag_frame(x, substitute(x))
   check_dots_empty()
   grps <- attributes(x)$pl_grps
-  mo <- attributes(x)$maintain_grp_order
+  mo <- attributes(x)$maintain_grp_order %||% FALSE
   is_grouped <- !is.null(grps)
 
-  if (!missing(streaming)) {
-    lifecycle::deprecate_warn(
-      when = "0.14.0",
-      what = "compute(streaming)",
-      details = c(
-        i = "Use `engine = \"streaming\"` for the new streaming mode.",
-        i = "Use `engine = \"in-memory\"` for non-streaming mode."
-      ),
-    )
-    if (isTRUE(streaming)) {
-      engine <- "streaming"
-    }
-    if (isFALSE(streaming)) engine <- "in-memory"
-  }
-
   if (isTRUE(no_optimization)) {
-    optimizations <- polars::pl$QueryOptFlags()$no_optimizations()
+    optimizations <- pl$QueryOptFlags()$no_optimizations()
   } else {
-    optimizations <- polars::pl$QueryOptFlags(
+    optimizations <- pl$QueryOptFlags(
       predicate_pushdown = predicate_pushdown,
       projection_pushdown = projection_pushdown,
       simplify_expression = simplify_expression,
       slice_pushdown = slice_pushdown,
       comm_subplan_elim = comm_subplan_elim,
       comm_subexpr_elim = comm_subexpr_elim,
-      cluster_with_columns = cluster_with_columns,
+      cluster_with_columns = cluster_with_columns
     )
   }
 
-  out <- x$collect(optimizations = optimizations, engine = engine)
+  out <- with_polars_errors(x$collect(
+    optimizations = optimizations,
+    engine = engine
+  ))
 
   out <- if (is_grouped) {
     out |>
@@ -144,7 +130,6 @@ collect.polars_lazy_frame <- function(
   cluster_with_columns = TRUE,
   no_optimization = FALSE,
   engine = c("auto", "in-memory", "streaming"),
-  streaming = FALSE,
   .name_repair = "check_unique",
   uint8 = "integer",
   int64 = "double",
@@ -155,49 +140,37 @@ collect.polars_lazy_frame <- function(
   ambiguous = "raise",
   non_existent = "raise"
 ) {
+  x <- tag_frame(x, substitute(x))
   check_dots_empty()
 
-  if (!missing(streaming)) {
-    lifecycle::deprecate_warn(
-      when = "0.14.0",
-      what = "collect(streaming)",
-      details = c(
-        i = "Use `engine = \"streaming\"` for the new streaming mode.",
-        i = "Use `engine = \"in-memory\"` for non-streaming mode."
-      ),
-    )
-    if (isTRUE(streaming)) {
-      engine <- "streaming"
-    }
-    if (isFALSE(streaming)) engine <- "in-memory"
-  }
-
   if (isTRUE(no_optimization)) {
-    optimizations <- polars::pl$QueryOptFlags()$no_optimizations()
+    optimizations <- pl$QueryOptFlags()$no_optimizations()
   } else {
-    optimizations <- polars::pl$QueryOptFlags(
+    optimizations <- pl$QueryOptFlags(
       predicate_pushdown = predicate_pushdown,
       projection_pushdown = projection_pushdown,
       simplify_expression = simplify_expression,
       slice_pushdown = slice_pushdown,
       comm_subplan_elim = comm_subplan_elim,
       comm_subexpr_elim = comm_subexpr_elim,
-      cluster_with_columns = cluster_with_columns,
+      cluster_with_columns = cluster_with_columns
     )
   }
 
-  x |>
-    as_tibble(
-      optimizations = optimizations,
-      engine = engine,
-      .name_repair = .name_repair,
-      uint8 = uint8,
-      int64 = int64,
-      date = date,
-      time = time,
-      decimal = decimal,
-      as_clock_class = as_clock_class,
-      ambiguous = ambiguous,
-      non_existent = non_existent
-    )
+  with_polars_errors(
+    x |>
+      as_tibble(
+        optimizations = optimizations,
+        engine = engine,
+        .name_repair = .name_repair,
+        uint8 = uint8,
+        int64 = int64,
+        date = date,
+        time = time,
+        decimal = decimal,
+        as_clock_class = as_clock_class,
+        ambiguous = ambiguous,
+        non_existent = non_existent
+      )
+  )
 }

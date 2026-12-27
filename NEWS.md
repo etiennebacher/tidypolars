@@ -1,4 +1,239 @@
-# tidypolars (development version)
+# tidypolars 0.20.0
+
+`tidypolars` requires `polars` >= 2.0.0.
+
+## Breaking changes and deprecations
+
+* Following the change in `polars` 2.0.0, `tidypolars` now uses the streaming engine
+  by default. The streaming engine doesn't guarantee the row order of the output,
+  meaning that you should not rely on the row order without explicitly sorting your
+  data with `arrange()`.
+
+* The following arguments and functions have been removed (they were deprecated
+  in 0.14.0, released in July 2025) (#406):
+  - in `compute()` and `collect()`: `streaming`;
+  - in `read_csv_polars()` and `scan_csv_polars()`: `dtypes` and `reuse_downloaded`
+  - in `read_ndjson_polars` and `scan_ndjson_polars()`: `reuse_downloaded`
+  - in `read_ipc_polars` and `scan_ipc_polars()`: `memory_map`
+  - in `write_csv_polars()` and `sink_csv()`: `null_values` and `quote`
+  - in `write_ndjson_polars()`: `pretty` and `row_oriented`
+  - in `write_ipc_polars()`: `future`
+  - `fetch()`
+
+* `partition_by_key()` and `partition_by_max_size()`, deprecated in 0.16.0, are
+  now removed. Use the arguments `key` and `max_rows_per_file` in `partition_by()`
+  instead (#416).
+
+* `make_unique_id()`, deprecated in 0.16.0, is now removed (#416).
+
+* Argument `rechunk` in all `read_*()` and `scan_*()` functions is deprecated and
+  has no effect anymore (#405).
+
+## New features
+
+* Added support for the `order_by`, `default`, and `na_rm` arguments in
+  `first()`, `last()`, and `nth()` (#419, @Yousa-Mirage).
+
+* Clearer error messages in many cases (#370).
+
+* Added support for `show_query()` to print the pure `polars` code that is equivalent to the
+  query (#369).
+
+* Added support for `anyDuplicated()`, and for the `incomparables` and `fromLast`
+  arguments of `duplicated()` (#375, @Yousa-Mirage).
+
+* Improved the performance of `pivot_longer()` by no longer sorting its
+  output (#395, @Yousa-Mirage).
+
+* Added support for the `name` argument in `pull()` (#391, @Yousa-Mirage).
+
+* Allow `slice_sample()` with `n > nrow(data)` and `prop > 1` (#394, @Yousa-Mirage).
+
+* Allow `parallel = "prefiltered"` in `scan_parquet_polars()` and
+  `read_parquet_polars()` (#393, @Yousa-Mirage).
+
+* Allow `quote_style = "never"` in `sink_csv()` (#393, @Yousa-Mirage).
+
+* Added support for the `missing` argument in `if_else()` (#399, @Yousa-Mirage).
+
+* Added support for rowwise operations of `sd()` (#401, @Yousa-Mirage).
+
+* Added support for `trim` in `mean()` (#402, @Yousa-Mirage).
+
+* Added support for covariance and missing-value strategies in `var()`
+  (#398, #404, @Yousa-Mirage).
+
+* New argument `infer_schema_files` in `scan_csv_polars()` and
+  `read_csv_polars()` (#407).
+
+* `mutate()` and `summarize()` now accepts unnamed expressions and use the quoted
+  expression as column name (#426).
+
+* Added support for `fct_collapse()` and `fct_rev()` from `forcats`. They only work
+  on Polars Enum variables, so R factors must be converted with
+  `as_polars_df(<data>, factor_as_enum = TRUE)` (#319).
+
+## Bug fixes
+
+* Better support for `desc()` when used in other functions (#434).
+
+* Support dynamic expressions in `:` ranges and `seq_len()` (#409, @Yousa-Mirage).
+
+* `lag()` and `lead()` now error when `n` is not a non-negative whole number or
+  when `default` doesn't have size 1, like in `dplyr` (#422, @Yousa-Mirage).
+
+* Preserve grouping metadata for `head()` and `tail()` (#424, @Yousa-Mirage).
+
+* `group_by()` without variables now clears the existing group, consistent with
+  `dplyr` (#423, @Yousa-Mirage).
+
+* `nth()` now handles zero and out-of-bounds positions and recycles scalar
+  results in `mutate()` (#418, @Yousa-Mirage).
+
+* `add_count()` without grouping expressions now preserves existing `n` columns
+  by choosing an unused count name and informing the user (#408, @Yousa-Mirage).
+
+* `complete()` now preserves zero-row inputs instead of adding a row containing
+  only missing values (#410, @Yousa-Mirage).
+
+* Fix grouped `count()` and `add_count()` sorting with multiple grouping variables
+  (#412, @Yousa-Mirage).
+
+* Fix ungrouped `lag()` and `lead()` to respect `order_by` in `mutate()`
+  (#413, @Yousa-Mirage).
+
+* Fix `select()`, `rename()`, `rename_with()`, and `relocate()` to preserve
+  grouping metadata and update renamed grouping variables (#400, @Yousa-Mirage).
+
+* `ifelse()` and `if_else()` now return missing values when their condition is
+  missing, consistent with base R and dplyr (#399, @Yousa-Mirage).
+
+* Fix multiple-argument handling in `sum()`, `max()`, and `min()`, including
+  calls with no data arguments (#398, @Yousa-Mirage).
+
+* Invalid `na.rm` arguments in summary functions are no longer silently
+  ignored (#398, @Yousa-Mirage).
+
+* Fix the function name in deprecation warnings from `sink_csv()` (#393, @Yousa-Mirage).
+
+* Fix grouped `slice_head()`, `slice_tail()`, and `slice_sample()` for zero-size
+  samples (#394, @Yousa-Mirage).
+
+* Fix `relocate()` to use the leftmost and rightmost selected columns for
+  `.before` and `.after` for consistency with `dplyr` (#392, @Yousa-Mirage).
+
+* Fix `relocate()` to support renaming columns while moving them
+  (#415, @Yousa-Mirage).
+
+* Multiple fixes to improve compatibility with `stringr` for the following functions:
+  `fixed()`, `regex()`, `str_extract_all()`, `str_pad()`, `str_split()`, `str_split_i()`,
+  `str_trunc()`, `word()`. (#384)
+
+* `grepl()` now returns `FALSE` for `NA` inputs, like base R (it used to return `NA`)
+  (#384).
+
+* Fix `%>%` with unnamed arguments and nested `.` placeholders (#390, @Yousa-Mirage).
+
+* R expressions using `:` now resolve local variables from the calling environment (#381, @Yousa-Mirage).
+
+* Fix `where()` when nested in `c()` or interacting with various boolean operators
+  (#379, @Yousa-Mirage).
+
+* `arrange()` no longer modifies its input, which could cause unary `-` expressions in later operations
+  to produce incorrect results (#374, @Yousa-Mirage).
+
+* `arrange()` now errors consistently with `dplyr` when unary `-` is applied to unsupported types such as
+  character columns (#374, @Yousa-Mirage).
+
+* Fix `distinct()` on grouped data to include grouping variables in the distinct keys,
+  retain grouping columns, and preserve grouping metadata (#376, @Yousa-Mirage).
+
+* Fix `duplicated_rows()` on grouped data to use grouping variables in duplicate
+  detection and preserve grouping metadata (#400, @Yousa-Mirage).
+
+* Fix `seq()` to correctly handle descending sequences, negative steps,
+  single-value results, and `by = 0` consistently with base R (#377, @Yousa-Mirage).
+
+* Fix `pull()` to support negative column indices and default to the last column,
+  consistently with `dplyr` (#391, @Yousa-Mirage).
+
+* Expressions forwarded through a wrapper function with `{{ }}` or `...` now
+  look up external variables in the environment where the expression was
+  written, and not in the wrapper function (#429).
+
+
+# tidypolars 0.19.0
+
+`tidypolars` requires `polars` >= 1.13.0.
+
+## New features
+
+* Added support for `%notin%` (#349).
+* Added support for `.before` and `.after` in `mutate()` (@Yousa-Mirage, #357).
+* Added support for `as.integer()` (#360).
+* Added time zone support for datetime parsing functions (@Yousa-Mirage, #364).
+
+## Bug fixes
+
+* Fix `.keep` in `mutate()` to avoid accidentally dropping columns
+  (@Yousa-Mirage, #353).
+* Better consistency with `dplyr` when using `NULL` in `mutate()` to drop
+  columns (@Yousa-Mirage, #355).
+* Fix `relocate()` to handle `<tidy-select>` helpers consistently with `dplyr`
+  (@Yousa-Mirage, #357).
+* Using the `tz` argument in `strptime()` no longer errors (@dejse, @Yousa-Mirage,
+  #361)
+* Fix regression in column names after `count()` or `add_count()` with `{{ }}`
+  (#366).
+- Fix a bug leading `right_join()`/`semi_join()`/`anti_join()` to look up key name
+  wrongly and set incorrect column name (@Yousa-Mirage, #350).
+
+# tidypolars 0.18.0
+
+`tidypolars` requires `polars` >= 1.10.0.
+
+## New features
+
+* Added support for the following functions:
+
+  - `anyNA()` (#330)
+  - `cummax()` (#323)
+  - `trunc()` (#343)
+
+* Added `decreasing` and `na.last` arguments support to `sort()` (@Yousa-Mirage, #328).
+
+* Added `na.last` and `ties.method` arguments support to `rank()` (@Yousa-Mirage, #329).
+
+* Better error message in `filter()` when a condition uses `=` instead of `==` (#341).
+
+* `count()` and `add_count()` now work with expressions, e.g. `count(mtcars, mpg + 1)`
+  (#346).
+
+* `as_tibble()` on grouped Polars DataFrames or LazyFrames now returns a grouped
+  tibble (#348).
+
+## Bug fixes
+
+* Fix `NA` handling in `cummin()`, `cumprod()`, `cumsum()` (@Yousa-Mirage, #326).
+
+* Fix `NA` handling in `is.finite()`, `is.infinite()`, and `is.nan()` (#331).
+
+* In `arrange()`, if the data was grouped, the order was never maintained even if
+  `maintain_order = TRUE` was passed in `group_by()`. This is now fixed (#332).
+
+* When exporting to CSV, `null_values` alone did not apply and could override explicitly
+  provided `null_value`. This is now fixed (@Yousa-Mirage, #334).
+
+* Fix `sample()` to make it work correctly (@Yousa-Mirage, #338).
+
+* Fix `unite()` behavior when `na.rm = TRUE` (#344).
+
+* Fix a bug in `fill()` where groups set in `.by` would be preserved after the
+  operation (hence returning a grouped output) (#348).
+
+# tidypolars 0.17.0
+
+`tidypolars` requires `polars` >= 1.9.0 and `dplyr` >= 1.2.0.
 
 ## Breaking changes and deprecations
 
@@ -13,6 +248,9 @@
   is because the underlying Polars function isn't guaranteed to give the same
   results across different versions. This function doesn't have a replacement in
   `tidypolars` (#304).
+
+* In `partition_by_key()` and `partition_by_max_size()` (both already deprecated
+  in 0.16.0), the argument `per_partition_sort_by` has been removed (#322).
 
 ## New features
 
@@ -29,6 +267,7 @@
   - `when_any()` (#306)
   - `when_all()` (#306)
 
+* `separate()` now supports regex in the `sep` argument (#320).
 
 ## Other changes
 

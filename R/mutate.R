@@ -29,6 +29,9 @@
 #'   used to generate them.
 #' * `"none"` doesn't retain any extra columns from `.data`. Only the grouping
 #'   variables and columns created by `...` are kept.
+#' @param .before,.after <[`tidy-select`][dplyr::dplyr_tidy_select]>
+#'   Optionally, control where new columns should appear (the default is to add
+#'   to the right hand side). See [relocate()] for more details.
 #'
 #' @details
 #'
@@ -104,12 +107,17 @@ mutate.polars_data_frame <- function(
   .data,
   ...,
   .by = NULL,
-  .keep = c("all", "used", "unused", "none")
+  .keep = c("all", "used", "unused", "none"),
+  .before = NULL,
+  .after = NULL
 ) {
+  .data <- tag_frame(.data, substitute(.data))
   .keep <- rlang::arg_match0(.keep, values = c("all", "used", "unused", "none"))
+  .before <- rlang::enquo(.before)
+  .after <- rlang::enquo(.after)
 
   grps <- get_grps(.data, rlang::enquo(.by), env = rlang::current_env())
-  mo <- attributes(.data)$maintain_grp_order
+  mo <- attributes(.data)$maintain_grp_order %||% FALSE
   is_grouped <- !is.null(grps)
   is_rowwise <- attributes(.data)$grp_type == "rowwise"
   to_drop <- list()
@@ -118,16 +126,48 @@ mutate.polars_data_frame <- function(
     .data = .data,
     ...,
     env = rlang::current_env(),
-    caller = rlang::caller_env()
+    caller = rlang::caller_env(),
+    auto_name = TRUE
   )
 
   used <- c()
   orig_names <- names(.data)
+  current_names <- orig_names
+  grp_names <- grps
+  mutated_vars <- c()
+
+  # If a grouping column is itself modified or dropped (e.g.
+  # `mutate(foo = sum(foo), .by = foo)`), window functions (`over()`) must still
+  # group by the *original* values. Snapshot those groups into temporary columns
+  # once, up front, and group by them instead. They are dropped again at the end.
+  if (is_grouped) {
+    targets <- unlist(lapply(polars_exprs, \(sub) {
+      c(names(compact(sub)), names(empty_elems(sub)))
+    }))
+    shadowed <- which(grps %in% targets)
+    if (length(shadowed) > 0) {
+      new_grp_names <- paste0("__tidypolars_mutate_group_", shadowed, "__")
+      # Keep adding underscores until all temp names are absent from the data.
+      # Unlikely but would return wrong results if it happened.
+      while (any(new_grp_names %in% current_names)) {
+        new_grp_names <- paste0("_", new_grp_names)
+      }
+      grp_exprs <- unname(Map(
+        \(old, new) pl$col(old)$alias(new),
+        grps[shadowed],
+        new_grp_names
+      ))
+      .data <- .data$with_columns(!!!grp_exprs)
+      current_names <- c(current_names, new_grp_names)
+      grp_names[shadowed] <- new_grp_names
+    }
+  }
 
   for (i in seq_along(polars_exprs)) {
     sub <- polars_exprs[[i]]
     to_drop <- names(empty_elems(sub))
     sub <- compact(sub)
+    mutated_vars <- c(mutated_vars, names(sub))
 
     used <- c(
       used,
@@ -137,37 +177,78 @@ mutate.polars_data_frame <- function(
     )
 
     if (length(sub) > 0) {
-      if (is_grouped) {
-        sub <- lapply(sub, \(x) {
-          order_by <- attributes(x)[["order_by"]]
-          if (!is.null(order_by)) {
-            if (!is.list(order_by)) {
-              order_by <- list(order_by)
-            }
-            x$over(!!!grps, order_by = order_by)
-          } else {
-            x$over(!!!grps)
+      sub <- lapply(sub, \(x) {
+        order_by <- attributes(x)[["order_by"]]
+        if (!is.null(order_by)) {
+          if (!is.list(order_by)) {
+            order_by <- list(order_by)
           }
-        })
-      }
-      .data <- .data$with_columns(!!!sub)
+          if (is_grouped) {
+            x$over(!!!grp_names, order_by = order_by)
+          } else {
+            x$over(pl$lit(TRUE), order_by = order_by)
+          }
+        } else if (is_grouped) {
+          x$over(!!!grp_names)
+        } else {
+          x
+        }
+      })
+      .data <- with_polars_errors(.data$with_columns(!!!sub))
+      current_names <- c(current_names, setdiff(names(sub), current_names))
     }
 
+    to_drop <- intersect(to_drop, current_names)
     if (length(to_drop) > 0) {
       .data <- .data$drop(to_drop)
+      current_names <- setdiff(current_names, to_drop)
     }
   }
 
+  # Drop the temporary group snapshots created above, if any.
+  extra_grps <- setdiff(grp_names, grps)
+  if (length(extra_grps) > 0) {
+    .data <- .data$drop(extra_grps)
+    current_names <- setdiff(current_names, extra_grps)
+  }
+
+  ordered_names <- c(
+    intersect(orig_names, current_names),
+    setdiff(current_names, orig_names)
+  )
+  if (!identical(current_names, ordered_names)) {
+    .data <- .data$select(!!!ordered_names)
+    current_names <- ordered_names
+  }
+
+  new_vars <- intersect(
+    setdiff(unique(mutated_vars), orig_names),
+    current_names
+  )
+  if (!rlang::quo_is_null(.before) && !rlang::quo_is_null(.after)) {
+    .data <- relocate(
+      .data,
+      all_of(new_vars),
+      .before = !!.before,
+      .after = !!.after
+    )
+  } else if (!rlang::quo_is_null(.before)) {
+    .data <- relocate(.data, all_of(new_vars), .before = !!.before)
+  } else if (!rlang::quo_is_null(.after)) {
+    .data <- relocate(.data, all_of(new_vars), .after = !!.after)
+  }
+
   if (.keep != "all") {
-    new_vars <- setdiff(names(.data), orig_names)
+    always_keep <- unique(c(grps, mutated_vars))
     not_used <- setdiff(orig_names, used)
-    not_used <- setdiff(not_used, grps)
+    not_used <- setdiff(not_used, always_keep)
+    used <- setdiff(used, always_keep)
     if (.keep == "used") {
-      .data <- .data$drop(not_used)
+      .data <- .data$drop(intersect(not_used, current_names))
     } else if (.keep == "unused") {
-      .data <- .data$drop(used)
+      .data <- .data$drop(intersect(used, current_names))
     } else if (.keep == "none") {
-      .data <- .data$drop(c(not_used, used))
+      .data <- .data$drop(intersect(c(not_used, used), current_names))
     }
   }
 

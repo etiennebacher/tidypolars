@@ -1,70 +1,115 @@
 test_that("basic behavior of ifelse() works", {
-  test <- tibble(
+  test_df <- tibble(
     x1 = c("a", "a", "b", "a", "c"),
     x2 = c(2, 1, 5, 3, 1),
     x3 = rep("hello", 5)
   )
-  test_pl <- as_polars_df(test)
+  test_pl <- as_polars_df(test_df)
 
   expect_equal(
     test_pl |> mutate(y = ifelse(x1 == 'a', "foo", "bar")),
-    test |> mutate(y = ifelse(x1 == 'a', "foo", "bar"))
+    test_df |> mutate(y = ifelse(x1 == 'a', "foo", "bar"))
   )
 
   expect_equal(
     test_pl |> mutate(y = base::ifelse(x1 == 'a', "foo", "bar")),
-    test |> mutate(y = base::ifelse(x1 == 'a', "foo", "bar"))
+    test_df |> mutate(y = base::ifelse(x1 == 'a', "foo", "bar"))
   )
 
   expect_equal(
     test_pl |> mutate(y = ifelse(x1 == 'a', x3, x1)),
-    test |> mutate(y = ifelse(x1 == 'a', x3, x1))
+    test_df |> mutate(y = ifelse(x1 == 'a', x3, x1))
   )
 })
 
 test_that("basic behavior of if_else() works", {
-  test <- tibble(
+  test_df <- tibble(
     x1 = c("a", "a", "b", "a", "c"),
     x2 = c(2, 1, 5, 3, 1),
     x3 = rep("hello", 5)
   )
-  test_pl <- as_polars_df(test)
+  test_pl <- as_polars_df(test_df)
 
   expect_equal(
     test_pl |> mutate(y = if_else(x1 == 'a', "foo", "bar")),
-    test |> mutate(y = if_else(x1 == 'a', "foo", "bar"))
+    test_df |> mutate(y = if_else(x1 == 'a', "foo", "bar"))
   )
 
   expect_equal(
     test_pl |> mutate(y = dplyr::if_else(x1 == 'a', "foo", "bar")),
-    test |> mutate(y = dplyr::if_else(x1 == 'a', "foo", "bar"))
+    test_df |> mutate(y = dplyr::if_else(x1 == 'a', "foo", "bar"))
   )
 
   expect_equal(
     test_pl |> mutate(y = if_else(x1 == 'a', x3, x1)),
-    test |> mutate(y = if_else(x1 == 'a', x3, x1))
+    test_df |> mutate(y = if_else(x1 == 'a', x3, x1))
+  )
+})
+
+test_that("missing conditions work", {
+  test_df <- tibble(
+    condition = c(TRUE, NA, FALSE),
+    true = c(1, 2, 3),
+    false = c(4, 5, 6),
+    missing = c(7, 8, 9)
+  )
+  test_pl <- as_polars_df(test_df)
+
+  expect_equal(
+    test_pl |>
+      mutate(
+        base = ifelse(condition, true, false),
+        base_qualified = base::ifelse(condition, true, false),
+        default = if_else(condition, true, false),
+        default_qualified = dplyr::if_else(condition, true, false),
+        explicit = if_else(condition, true, false, missing = missing),
+        positional = if_else(condition, true, false, missing)
+      ),
+    test_df |>
+      mutate(
+        base = ifelse(condition, true, false),
+        base_qualified = base::ifelse(condition, true, false),
+        default = if_else(condition, true, false),
+        default_qualified = dplyr::if_else(condition, true, false),
+        explicit = if_else(condition, true, false, missing = missing),
+        positional = if_else(condition, true, false, missing)
+      )
+  )
+})
+
+test_that("ifelse() rejects the missing argument", {
+  test_df <- tibble(condition = c(TRUE, NA, FALSE))
+  test_pl <- as_polars_df(test_df)
+
+  expect_both_error(
+    test_pl |> mutate(out = ifelse(condition, 1, 0, missing = 2)),
+    test_df |> mutate(out = ifelse(condition, 1, 0, missing = 2))
+  )
+  expect_both_error(
+    test_pl |> mutate(out = ifelse(condition, 1, 0, 2)),
+    test_df |> mutate(out = ifelse(condition, 1, 0, 2))
   )
 })
 
 test_that("if_else() and ifelse() work with named args", {
-  test <- tibble(
+  test_df <- tibble(
     x1 = c("a", "a", "b", "a", "c"),
     x2 = c(2, 1, 5, 3, 1),
     x3 = rep("hello", 5)
   )
-  test_pl <- as_polars_df(test)
+  test_pl <- as_polars_df(test_df)
 
   expect_equal(
     test_pl |>
       mutate(y = ifelse(test = x1 == 'a', yes = "foo", no = "bar")),
-    test |>
+    test_df |>
       mutate(y = ifelse(test = x1 == 'a', yes = "foo", no = "bar"))
   )
 
   expect_equal(
     test_pl |>
       mutate(y = if_else(condition = x1 == 'a', true = x3, false = x1)),
-    test |>
+    test_df |>
       mutate(y = if_else(condition = x1 == 'a', true = x3, false = x1))
   )
 })
@@ -72,12 +117,12 @@ test_that("if_else() and ifelse() work with named args", {
 test_that("error when different types", {
   # I think it's better like this because it forces the user to
   # be clear about data types
-  test <- tibble(
+  test_df <- tibble(
     x1 = c("a", "a", "b", "a", "c"),
     x2 = c(2, 1, 5, 3, 1),
     x3 = rep("hello", 5)
   )
-  test_pl <- as_polars_df(test)
+  test_pl <- as_polars_df(test_df)
 
   expect_snapshot(
     test_pl |> mutate(y = ifelse(x1 == 1, "foo", "bar")),
@@ -90,22 +135,22 @@ test_that("error when different types", {
 })
 
 test_that("evaluation of external objects works", {
-  test <- tibble(
+  test_df <- tibble(
     x1 = c("a", "a", "b", "a", "c"),
     x2 = c(2, 1, 5, 3, 1),
     x3 = rep("hello", 5)
   )
-  test_pl <- as_polars_df(test)
+  test_pl <- as_polars_df(test_df)
 
   foo <- "a"
 
   expect_equal(
     test_pl |> mutate(y = ifelse(x1 %in% foo, x3, x1)),
-    test |> mutate(y = ifelse(x1 %in% foo, x3, x1))
+    test_df |> mutate(y = ifelse(x1 %in% foo, x3, x1))
   )
 
   expect_equal(
     test_pl |> mutate(y = if_else(x1 %in% foo, x3, x1)),
-    test |> mutate(y = if_else(x1 %in% foo, x3, x1))
+    test_df |> mutate(y = if_else(x1 %in% foo, x3, x1))
   )
 })

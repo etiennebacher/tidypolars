@@ -56,6 +56,7 @@ complete.polars_data_frame <- function(
   fill = list(),
   explicit = TRUE
 ) {
+  data <- tag_frame(data, substitute(data))
   # Determine the dots names for the relocate() call at the end. Seems like
   # the simplest way to get this info and shouldn't be too expensive.
   all_dots <- names(enquos(..., .named = TRUE))
@@ -109,15 +110,15 @@ complete.polars_data_frame <- function(
   } else {
     if (isTRUE(is_grouped)) {
       chain <- data$group_by(grps, .maintain_order = mo)$agg(
-        pl$col(!!!unnamed_dots)$unique()$sort()
+        pl$col(unnamed_dots)$unique()$sort()
       )
     } else {
-      chain <- data$select(pl$col(!!!unnamed_dots)$unique()$sort()$implode())
+      chain <- data$select(pl$col(unnamed_dots)$unique()$sort()$implode())
     }
   }
 
   for (i in seq_along(unnamed_dots)) {
-    chain <- chain$explode(unnamed_dots[i])
+    chain <- chain$explode(unnamed_dots[i], empty_as_null = FALSE)
   }
 
   for (i in seq_along(named_dots)) {

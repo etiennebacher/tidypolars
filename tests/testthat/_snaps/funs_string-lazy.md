@@ -1,7 +1,7 @@
 # paste with groups and collapse
 
     Code
-      current$collect()
+      compute(current)
     Condition
       Error in `mutate()`:
       ! Error while running function `paste()` in Polars.
@@ -10,16 +10,84 @@
 # length functions work
 
     Code
-      current$collect()
+      compute(current)
     Condition
       Error in `mutate()`:
       ! Error while running function `nchar()` in Polars.
       x `type` must be one of "chars" or "bytes", not "foo".
 
+# pad functions work
+
+    Code
+      compute(current)
+    Condition
+      Error in `mutate()`:
+      ! `str_pad()` doesn't work with a Polars object when `side = "both"`.
+
+---
+
+    Code
+      compute(current)
+    Condition
+      Error in `mutate()`:
+      ! `str_pad()` doesn't work with a Polars object when `use_width = FALSE`.
+
+---
+
+    Code
+      compute(current)
+    Condition
+      Error in `mutate()`:
+      ! `str_pad()` doesn't work with a Polars object when `pad` has a length greater than 1.
+
+# word functions work
+
+    Code
+      compute(current)
+    Condition
+      Error in `mutate()`:
+      ! `word()` doesn't work with a Polars object when `start` or `end` has a length greater than 1.
+
+# split functions work
+
+    Code
+      compute(current)
+    Condition
+      Error in `mutate()`:
+      ! Error while running function `str_split_i()` in Polars.
+      x `i` must not be 0.
+
+# trunc functions work
+
+    Code
+      compute(current)
+    Condition
+      Error in `mutate()`:
+      ! Error while running function `str_trunc()` in Polars.
+      x `width` (1) is shorter than `ellipsis` (3).
+
+---
+
+    Code
+      compute(current)
+    Condition
+      Error in `mutate()`:
+      ! Error while running function `str_trunc()` in Polars.
+      x `side = "center"` is not supported.
+
+---
+
+    Code
+      compute(current)
+    Condition
+      Error in `mutate()`:
+      ! Error while running function `str_trunc()` in Polars.
+      x `side` must be either "left" or "right".
+
 # stringr::str_replace_na works
 
     Code
-      current$collect()
+      compute(current)
     Condition
       Error in `mutate()`:
       ! Error while running function `str_replace_na()` in Polars.
@@ -28,7 +96,7 @@
 ---
 
     Code
-      current$collect()
+      compute(current)
     Condition
       Error in `mutate()`:
       ! Error while running function `str_replace_na()` in Polars.
@@ -37,7 +105,7 @@
 ---
 
     Code
-      current$collect()
+      compute(current)
     Condition
       Error in `mutate()`:
       ! Error while running function `str_replace_na()` in Polars.

@@ -2,12 +2,11 @@ expect_both_error <- function(object, other, ...) {
   polars_error <- FALSE
   polars_res <- tryCatch(
     if (is_polars_lf(object)) {
-      object$collect()
+      object |> compute()
     } else {
       object
     },
     error = function(e) {
-      # nolint: implicit_assignment
       polars_error <<- TRUE
     }
   )
@@ -17,7 +16,6 @@ expect_both_error <- function(object, other, ...) {
     tryCatch(
       other,
       error = function(e) {
-        # nolint: implicit_assignment
         other_error <<- TRUE
       }
     )
@@ -44,12 +42,11 @@ expect_equal_or_both_error <- function(object, other, ...) {
   polars_error <- FALSE
   polars_res <- tryCatch(
     if (is_polars_lf(object)) {
-      object$collect()
+      object |> compute()
     } else {
       object
     },
     error = function(e) {
-      # nolint: implicit_assignment
       polars_error <<- TRUE
     }
   )
@@ -59,7 +56,6 @@ expect_equal_or_both_error <- function(object, other, ...) {
     tryCatch(
       other,
       error = function(e) {
-        # nolint: implicit_assignment
         other_error <<- TRUE
       }
     )
@@ -88,16 +84,9 @@ expect_equal_or_both_error <- function(object, other, ...) {
 
 expect_colnames <- function(x, y) {
   if (is_polars_lf(x)) {
-    x <- x$collect()
+    x <- x |> compute()
   }
   testthat::expect_equal(x$columns, y)
-}
-
-expect_dim <- function(x, y) {
-  if (is_polars_lf(x)) {
-    x <- x$collect()
-  }
-  testthat::expect_equal(dim(x), y)
 }
 
 expect_equal <- function(x, y, ...) {
@@ -105,10 +94,6 @@ expect_equal <- function(x, y, ...) {
     x <- as_tibble(x)
   }
   if (is_polars_df(y)) {
-    y <- as_tibble(y)
-  }
-  # TODO: this should probably be removed, https://github.com/etiennebacher/tidypolars/issues/314
-  if (inherits(y, "grouped_df")) {
     y <- as_tibble(y)
   }
   testthat::expect_equal(x, y, ...)
@@ -121,10 +106,6 @@ expect_equal_lazy <- function(x, y, ...) {
   if (is_polars_lf(y)) {
     y <- as_tibble(y)
   }
-  # TODO: this should probably be removed, https://github.com/etiennebacher/tidypolars/issues/314
-  if (inherits(y, "grouped_df")) {
-    y <- as_tibble(y)
-  }
   dots <- get_dots(...)
   if (isTRUE(dots$skip_for_lazy)) {
     message("Test skipped for LazyFrame")
@@ -133,26 +114,17 @@ expect_equal_lazy <- function(x, y, ...) {
   testthat::expect_equal(x, y, ...)
 }
 
-expect_error_lazy <- function(current, pattern = ".*", ...) {
-  testthat::expect_error(current$collect(), pattern, ...)
+expect_error_lazy <- function(current, regexp = ".*", ...) {
+  testthat::expect_error(current |> compute(), regexp, ...)
 }
 
 expect_snapshot <- function(...) {
   testthat::expect_snapshot(...)
 }
 expect_snapshot_lazy <- function(current, ...) {
-  testthat::expect_snapshot(current$collect(), ...)
-}
-
-test_this_file <- function() {
-  file <- rstudioapi::getSourceEditorContext()$path
-  if (!grepl("testthat/", file, fixed = TRUE)) {
-    message("Must run this when the active window is a test file.")
-    return(invisible())
-  }
-  testthat::run_test_file(file)
+  testthat::expect_snapshot(current |> compute(), ...)
 }
 
 expect_is_tidypolars <- function(x) {
-  testthat::expect_true(inherits(x, "tidypolars"))
+  testthat::expect_s3_class(x, "tidypolars")
 }

@@ -2,7 +2,7 @@
 #'
 #' By default, duplicates are looked for in all variables. It is possible to
 #' specify a subset of variables where duplicates should be looked for. It is
-#' also possible to keep either the first occurrence, the last occurence or
+#' also possible to keep either the first occurrence, the last occurrence or
 #' remove all duplicates.
 #'
 #' @inheritParams fill.polars_data_frame
@@ -35,9 +35,15 @@ distinct.polars_data_frame <- function(
   keep = "first",
   maintain_order = TRUE
 ) {
+  .data <- tag_frame(.data, substitute(.data))
+  grps <- attributes(.data)$pl_grps
+  mo <- attributes(.data)$maintain_grp_order %||% FALSE
+
   vars <- tidyselect_dots(.data, ...)
   if (length(vars) == 0) {
     vars <- names(.data)
+  } else {
+    vars <- unique(c(grps, vars))
   }
   if (!.keep_all) {
     .data <- .data$select(!!!vars)
@@ -47,6 +53,9 @@ distinct.polars_data_frame <- function(
     keep = keep,
     maintain_order = maintain_order
   )
+  if (length(grps) > 0) {
+    out <- group_by(out, all_of(grps), maintain_order = mo)
+  }
   add_tidypolars_class(out)
 }
 
@@ -58,10 +67,19 @@ distinct.polars_lazy_frame <- distinct.polars_data_frame
 #' @export
 
 duplicated_rows <- function(.data, ...) {
+  .data <- tag_frame(.data, substitute(.data))
+  grps <- attributes(.data)$pl_grps
+  mo <- attributes(.data)$maintain_grp_order %||% FALSE
+
   vars <- tidyselect_dots(.data, ...)
   if (length(vars) == 0) {
     vars <- names(.data)
+  } else {
+    vars <- unique(c(grps, vars))
   }
   out <- .data$filter(pl$struct(vars)$is_duplicated())
+  if (length(grps) > 0) {
+    out <- group_by(out, all_of(grps), maintain_order = mo)
+  }
   add_tidypolars_class(out)
 }

@@ -37,6 +37,9 @@ relocate.polars_data_frame <- function(
   .before = NULL,
   .after = NULL
 ) {
+  .data <- tag_frame(.data, substitute(.data))
+  grps <- attributes(.data)$pl_grps
+  mo <- attributes(.data)$maintain_grp_order %||% FALSE
   if (!missing(.before) && !missing(.after)) {
     cli_abort(
       "You can specify either {.code .before} or {.code .after} but not both."
@@ -56,22 +59,36 @@ relocate.polars_data_frame <- function(
     where <- "AFTER"
   }
 
-  vars <- tidyselect_dots(.data, ...)
+  vars <- tidyselect_dots(.data, ..., with_renaming = TRUE)
   if (length(vars) == 0) {
     return(add_tidypolars_class(.data))
   }
 
+  selected_names <- names_data[unname(vars)]
+  renamed <- names(vars) != selected_names
+  new_names <- as.list(names(vars)[renamed])
+  names(new_names) <- selected_names[renamed]
+  vars <- selected_names
+
   not_moving <- setdiff(names_data, vars)
 
   if (where == "BEFORE") {
-    limit <- which(names_data == .before) - 1
+    limit <- if (is.null(.before)) {
+      0
+    } else {
+      min(match(.before, names_data)) - 1
+    }
     lhs <- names_data[seq_len(limit)]
     lhs <- lhs[which(lhs %in% not_moving)]
     rhs <- names_data[seq(limit + 1, ncol(.data))]
     rhs <- rhs[which(rhs %in% not_moving)]
     new_order <- c(lhs, vars, rhs)
   } else if (where == "AFTER") {
-    limit <- which(names_data == .after)
+    limit <- if (is.null(.after)) {
+      ncol(.data)
+    } else {
+      max(match(.after, names_data))
+    }
     lhs <- names_data[seq_len(limit)]
     lhs <- lhs[which(lhs %in% not_moving)]
     # we don't have RHS if we relocate columns to be in the last position
@@ -85,6 +102,17 @@ relocate.polars_data_frame <- function(
   }
 
   out <- .data$select(!!!new_order)
+  if (length(new_names) > 0) {
+    groups_to_rename <- grps %in% names(new_names)
+    grps[groups_to_rename] <- unlist(
+      new_names[grps[groups_to_rename]],
+      use.names = FALSE
+    )
+    out <- out$rename(!!!new_names)
+  }
+  if (length(grps) > 0) {
+    out <- group_by(out, all_of(grps), maintain_order = mo)
+  }
   add_tidypolars_class(out)
 }
 

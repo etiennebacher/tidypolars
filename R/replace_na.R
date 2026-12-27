@@ -13,6 +13,7 @@
 #' replace_na(pl_test, list(x = 0, y = 999))
 
 replace_na.polars_data_frame <- function(data, replace, ...) {
+  data <- tag_frame(data, substitute(data))
   if (!is.list(replace)) {
     cli_abort(
       "{.arg replace} must be a list, not {obj_type_friendly(replace, value= FALSE)}",
@@ -31,12 +32,12 @@ replace_na.polars_data_frame <- function(data, replace, ...) {
   exprs <- list()
   for (i in seq_along(replace)) {
     if (is.character(replace[[i]])) {
-      exprs[[i]] <- polars::pl$col(names(replace)[i])$replace(
+      exprs[[i]] <- pl$col(names(replace)[i])$replace(
         NA,
         replace[[i]]
       )
     } else {
-      exprs[[i]] <- polars::pl$col(names(replace)[i])$fill_null(replace[[
+      exprs[[i]] <- pl$col(names(replace)[i])$fill_null(replace[[
         i
       ]])
     }
@@ -44,12 +45,7 @@ replace_na.polars_data_frame <- function(data, replace, ...) {
   if (is_polars_expr(exprs)) {
     exprs <- list(exprs)
   }
-  out <- tryCatch(
-    data$with_columns(!!!exprs),
-    error = function(e) {
-      cli_abort(e$message, call = caller_env(4), parent = e)
-    }
-  )
+  out <- with_polars_errors(data$with_columns(!!!exprs))
 
   add_tidypolars_class(out)
 }

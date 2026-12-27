@@ -126,6 +126,8 @@ left_join.polars_data_frame <- function(
   na_matches = "na",
   relationship = NULL
 ) {
+  x <- tag_frame(x, substitute(x))
+  y <- tag_frame(y, substitute(y))
   check_unsupported_arg(copy = copy, keep = keep)
   check_dots_empty()
   join_(
@@ -152,6 +154,8 @@ right_join.polars_data_frame <- function(
   na_matches = "na",
   relationship = NULL
 ) {
+  x <- tag_frame(x, substitute(x))
+  y <- tag_frame(y, substitute(y))
   check_unsupported_arg(copy = copy, keep = keep)
   check_dots_empty()
   join_(
@@ -178,6 +182,8 @@ full_join.polars_data_frame <- function(
   na_matches = "na",
   relationship = NULL
 ) {
+  x <- tag_frame(x, substitute(x))
+  y <- tag_frame(y, substitute(y))
   check_unsupported_arg(copy = copy, keep = keep)
   check_dots_empty()
   join_(
@@ -204,6 +210,8 @@ inner_join.polars_data_frame <- function(
   na_matches = "na",
   relationship = NULL
 ) {
+  x <- tag_frame(x, substitute(x))
+  y <- tag_frame(y, substitute(y))
   check_unsupported_arg(copy = copy, keep = keep)
   check_dots_empty()
   join_(
@@ -275,6 +283,8 @@ semi_join.polars_data_frame <- function(
   ...,
   na_matches = "na"
 ) {
+  x <- tag_frame(x, substitute(x))
+  y <- tag_frame(y, substitute(y))
   check_dots_empty_ignore(..., .unsupported = "copy")
   join_(
     x = x,
@@ -297,6 +307,8 @@ anti_join.polars_data_frame <- function(
   ...,
   na_matches = "na"
 ) {
+  x <- tag_frame(x, substitute(x))
+  y <- tag_frame(y, substitute(y))
   check_dots_empty_ignore(..., .unsupported = "copy")
   join_(
     x = x,
@@ -344,6 +356,8 @@ anti_join.polars_lazy_frame <- anti_join.polars_data_frame
 #'
 #' cross_join(test, test2)
 cross_join.polars_data_frame <- function(x, y, ..., suffix = c(".x", ".y")) {
+  x <- tag_frame(x, substitute(x))
+  y <- tag_frame(y, substitute(y))
   check_dots_empty_ignore(..., .unsupported = "copy")
   join_(
     x = x,
@@ -458,19 +472,27 @@ join_ <- function(x, y, by = NULL, how, suffix, na_matches, relationship) {
     right_on <- by
   }
 
-  dupes <- intersect(
-    setdiff(names(x), by),
-    setdiff(names(y), by)
-  )
+  x_non_keys <- setdiff(names(x), left_on)
+  y_non_keys <- setdiff(names(y), right_on)
+  dupes <- intersect(x_non_keys, y_non_keys)
 
   if (how == "right") {
+    validate_right <- switch(
+      validate,
+      "1:1" = "1:1",
+      "1:m" = "m:1",
+      "m:1" = "1:m",
+      "m:m" = "m:m",
+      cli_abort("Unreachable")
+    )
     out <- y$join(
       other = x,
-      left_on = left_on,
-      right_on = right_on,
+      left_on = right_on,
+      right_on = left_on,
       how = "left",
       nulls_equal = nulls_equal,
-      validate = validate
+      validate = validate_right,
+      coalesce = TRUE
     )
   } else {
     out <- x$join(
@@ -484,13 +506,38 @@ join_ <- function(x, y, by = NULL, how, suffix, na_matches, relationship) {
     )
   }
 
-  out <- if (length(dupes) > 0) {
-    mapping <- as.list(c(paste0(dupes, suffix[1]), paste0(dupes, suffix[2])))
+  if (how == "right" && !identical(left_on, right_on)) {
+    key_mapping <- as.list(left_on)
+    names(key_mapping) <- right_on
+    out <- out$rename(!!!key_mapping)
+  }
+
+  out <- if (!is.null(suffix) && length(dupes) > 0) {
+    if (how == "right") {
+      mapping <- as.list(c(paste0(dupes, suffix[2]), paste0(dupes, suffix[1])))
+    } else {
+      mapping <- as.list(c(paste0(dupes, suffix[1]), paste0(dupes, suffix[2])))
+    }
     names(mapping) <- c(dupes, paste0(dupes, "_right"))
     out$rename(!!!mapping)
   } else {
     out
   }
+
+  if (!how %in% c("semi", "anti")) {
+    x_out <- ifelse(
+      names(x) %in% dupes,
+      paste0(names(x), suffix[1]),
+      names(x)
+    )
+    y_out <- ifelse(
+      y_non_keys %in% dupes,
+      paste0(y_non_keys, suffix[2]),
+      y_non_keys
+    )
+    out <- out$select(!!!c(x_out, y_out))
+  }
+
   add_tidypolars_class(out)
 }
 
@@ -537,7 +584,6 @@ eval_inequality_join <- function(x, y, how, by, suffix) {
 
   by3 <- lapply(seq_along(by$condition), function(i) {
     if (by$condition[i] == "==") {
-      # flir-ignore
       to_drop <<- append(to_drop, by2$y[[i]])
       by2$x[[i]]$eq(by2$y[[i]])
     } else if (by$condition[i] == ">") {

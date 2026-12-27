@@ -3,19 +3,41 @@
 
 # Date/time parsing --------------------------------------
 
-pl_ymd_lubridate <- function(x, ...) {
-  check_empty_dots(...)
+datetime_dtype_for_parsing <- function(tz, time_unit = "us") {
+  if (is.null(tz) || identical(tz, "")) {
+    tz <- Sys.timezone()
+  }
+
+  tz <- check_timezone(tz, empty_allowed = FALSE)
+  pl$Datetime(time_unit, time_zone = tz)
+}
+
+pl_ymd_lubridate <- function(x, tz = NULL, ...) {
   # I can't specify a particular format: lubridate::ymd() can detect "2009/01/01"
   # and "2009-01-01" for example. I have to rely on polars' guessing, even if
   # it is less performant
-  x$str$strptime(pl$Date, format = NULL, strict = FALSE)
+
+  check_empty_dots(...)
+  if (is.null(tz)) {
+    return(x$str$strptime(pl$Date, format = NULL, strict = FALSE))
+  }
+
+  x$str$strptime(
+    dtype = datetime_dtype_for_parsing(tz, time_unit = "ms"),
+    format = NULL,
+    strict = FALSE
+  )
 }
 
 pl_ydm_lubridate <- pl_mdy_lubridate <- pl_myd_lubridate <- pl_dmy_lubridate <- pl_dym_lubridate <- pl_ym_lubridate <- pl_my_lubridate <- pl_ymd_lubridate
 
-pl_ymd_hms_lubridate <- function(x, ...) {
+pl_ymd_hms_lubridate <- function(x, tz = "UTC", ...) {
   check_empty_dots(...)
-  x$str$strptime(pl$Datetime("ms"), format = NULL, strict = FALSE)
+  x$str$strptime(
+    datetime_dtype_for_parsing(tz, time_unit = "ms"),
+    format = NULL,
+    strict = FALSE
+  )
 }
 
 # Setting/getting/rounding --------------------------------------
@@ -78,6 +100,7 @@ pl_date_lubridate <- function(x, ...) {
 }
 
 pl_now_lubridate <- function(tzone = "") {
+  tzone <- polars_expr_to_r(tzone)
   pl$lit(lubridate::now(tzone = tzone))
 }
 
@@ -91,38 +114,49 @@ pl_now_lubridate <- function(tzone = "") {
 # }
 
 pl_dweeks_lubridate <- function(x, ...) {
+  x <- polars_expr_to_r(x)
   pl$duration(weeks = x)
 }
 
 pl_ddays_lubridate <- function(x, ...) {
+  x <- polars_expr_to_r(x)
   pl$duration(days = x)
 }
 
 pl_dhours_lubridate <- function(x, ...) {
+  x <- polars_expr_to_r(x)
   pl$duration(hours = x)
 }
 
 pl_dminutes_lubridate <- function(x, ...) {
+  x <- polars_expr_to_r(x)
   pl$duration(minutes = x)
 }
 
 pl_dseconds_lubridate <- function(x, ...) {
+  x <- polars_expr_to_r(x)
   pl$duration(seconds = x)
 }
 
 pl_dmilliseconds_lubridate <- function(x, ...) {
+  x <- polars_expr_to_r(x)
   pl$duration(milliseconds = x)
 }
 
 pl_dmicroseconds_lubridate <- function(x, ...) {
+  x <- polars_expr_to_r(x)
   pl$duration(microseconds = x)
 }
 
 pl_dnanoseconds_lubridate <- function(x, ...) {
+  x <- polars_expr_to_r(x)
   pl$duration(nanoseconds = x)
 }
 
 pl_make_date_lubridate <- function(year = 1970, month = 1, day = 1) {
+  year <- polars_expr_to_r(year)
+  month <- polars_expr_to_r(month)
+  day <- polars_expr_to_r(day)
   pl$date(year = year, month = month, day = day)
 }
 
@@ -135,6 +169,13 @@ pl_make_datetime_lubridate <- function(
   sec = 0,
   tz = "UTC"
 ) {
+  year <- polars_expr_to_r(year)
+  month <- polars_expr_to_r(month)
+  day <- polars_expr_to_r(day)
+  hour <- polars_expr_to_r(hour)
+  min <- polars_expr_to_r(min)
+  sec <- polars_expr_to_r(sec)
+  tz <- polars_expr_to_r(tz)
   pl$datetime(
     year = year,
     month = month,
@@ -155,6 +196,13 @@ pl_ISOdatetime <- function(
   sec = 0,
   tz = ""
 ) {
+  year <- polars_expr_to_r(year)
+  month <- polars_expr_to_r(month)
+  day <- polars_expr_to_r(day)
+  hour <- polars_expr_to_r(hour)
+  min <- polars_expr_to_r(min)
+  sec <- polars_expr_to_r(sec)
+  tz <- polars_expr_to_r(tz)
   if (tz == "") {
     tz <- Sys.timezone()
   }
@@ -194,15 +242,19 @@ pl_minutes_lubridate <- function(x = 1) {
 
 # Those don't have the integer check
 pl_seconds_lubridate <- function(x = 1) {
+  x <- polars_expr_to_r(x)
   pl$duration(seconds = x)
 }
 pl_milliseconds_lubridate <- function(x = 1) {
+  x <- polars_expr_to_r(x)
   pl$duration(milliseconds = x)
 }
 pl_microseconds_lubridate <- function(x = 1) {
+  x <- polars_expr_to_r(x)
   pl$duration(microseconds = x)
 }
 pl_nanoseconds_lubridate <- function(x = 1) {
+  x <- polars_expr_to_r(x)
   pl$duration(nanoseconds = x)
 }
 
@@ -211,6 +263,7 @@ pl_nanoseconds_lubridate <- function(x = 1) {
 # Other modification functions -------------------------------------------
 pl_force_tz_lubridate <- function(time, tzone = "", ...) {
   check_empty_dots(...)
+  tzone <- polars_expr_to_r(tzone)
   tzone <- check_timezone(tzone, empty_allowed = TRUE)
 
   time$dt$replace_time_zone(tzone)
@@ -267,6 +320,7 @@ pl_rollforward_lubridate <- function(
 # `convert_time_zone()` doesn't support NULL timezone
 pl_with_tz_lubridate <- function(time, tzone = "UTC", ...) {
   check_empty_dots(...)
+  tzone <- polars_expr_to_r(tzone)
   tzone <- check_timezone(tzone, empty_allowed = FALSE)
 
   time$dt$convert_time_zone(tzone)
@@ -279,14 +333,30 @@ pl_with_tz_lubridate <- function(time, tzone = "UTC", ...) {
 #   x$dt$strftime()
 # }
 
-pl_strptime <- function(string, format, tz = "", strict = TRUE, ...) {
+pl_strptime <- function(string, format, tz = "", ...) {
   check_empty_dots(...)
-  if (grepl("%(I|H|c|T|M|p|r|R|S|X|z)", format)) {
-    dtype <- pl$Datetime("us", tz = tz)
-  } else {
-    dtype <- pl$Date
+  format <- polars_expr_to_r(format)
+
+  if (is.null(tz)) {
+    cli_abort("{.arg tz} must be a time zone name, not {.code NULL}.")
   }
-  string$str$strptime(dtype = dtype, format = format, strict = strict)
+
+  if (identical(tz, "")) {
+    tz_env <- Sys.getenv("TZ")
+    dtype <- if (identical(tz_env, "")) {
+      pl$Datetime("us")
+    } else {
+      datetime_dtype_for_parsing(tz_env, time_unit = "us")
+    }
+  } else {
+    dtype <- datetime_dtype_for_parsing(tz, time_unit = "us")
+  }
+
+  string$cast(pl$String)$str$strptime(
+    dtype = dtype,
+    format = format,
+    strict = FALSE
+  )
 }
 
 # pl_timestamp <- function(x, ...) {
@@ -315,6 +385,8 @@ pl_wday_lubridate <- function(
 ) {
   check_empty_dots(...)
   env <- env_from_dots(...)
+  label <- polars_expr_to_r(label)
+  abbr <- polars_expr_to_r(abbr)
   week_start <- polars_expr_to_r(week_start)
   check_number_whole(
     week_start,
@@ -349,9 +421,9 @@ pl_pm_lubridate <- function(x) {
 
 pl_days_in_month_lubridate <- function(x) {
   pl$when(x$is_null())$then(NA)$when(
-    x$dt$month()$is_in(list(c(1, 3, 5, 7, 8, 10, 12)))
+    x$dt$month()$is_in(list(c(1L, 3L, 5L, 7L, 8L, 10L, 12L)))
   )$then(31)$when(
-    x$dt$month()$is_in(list(c(4, 6, 9, 11)))
+    x$dt$month()$is_in(list(c(4L, 6L, 9L, 11L)))
   )$then(30)$when(x$dt$month() == 2 & x$dt$is_leap_year())$then(29)$otherwise(
     28
   )$cast(pl$Int32)

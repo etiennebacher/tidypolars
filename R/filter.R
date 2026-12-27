@@ -82,9 +82,28 @@
 #'     .data[[vars[[2]]]] > cond[[2]]
 #'   )
 filter.polars_data_frame <- function(.data, ..., .by = NULL) {
+  .data <- tag_frame(.data, substitute(.data))
   grps <- get_grps(.data, rlang::enquo(.by), env = rlang::current_env())
-  mo <- attributes(.data)$maintain_grp_order
+  mo <- attributes(.data)$maintain_grp_order %||% FALSE
   is_grouped <- !is.null(grps)
+
+  # Check whether user passed "=" instead of "=="
+  dots <- enquos(...)
+  elems_with_assignment <- dots[!is.null(names(dots)) & nzchar(names(dots))]
+  if (length(elems_with_assignment) > 0) {
+    msg <- paste0(
+      names(elems_with_assignment)[1],
+      " == ",
+      quo_text(elems_with_assignment[[1]])
+    )
+    cli_abort(
+      c(
+        "!" = "We detected a named input.",
+        "i" = "This usually means that you've used {.code =} instead of {.code ==}.",
+        "i" = "Did you mean {.code {msg}}?"
+      )
+    )
+  }
 
   polars_exprs <- translate_dots(
     .data,
@@ -106,14 +125,7 @@ filter.polars_data_frame <- function(.data, ..., .by = NULL) {
   # in the filter() call. So it won't replace the "|" call.
   polars_exprs <- Reduce(`&`, polars_exprs)
 
-  tryCatch(
-    {
-      out <- .data$filter(polars_exprs)
-    },
-    error = function(e) {
-      cli_abort(e$message, call = caller_env(4))
-    }
-  )
+  out <- with_polars_errors(.data$filter(polars_exprs))
   out <- if (is_grouped && missing(.by)) {
     group_by(out, all_of(grps), maintain_order = mo)
   } else {
@@ -130,6 +142,7 @@ filter.polars_lazy_frame <- filter.polars_data_frame
 #' @rdname filter.polars_data_frame
 #' @export
 filter_out.polars_data_frame <- function(.data, ..., .by = NULL) {
+  .data <- tag_frame(.data, substitute(.data))
   grps <- get_grps(.data, rlang::enquo(.by), env = rlang::current_env())
   mo <- attributes(.data)$maintain_grp_order
   is_grouped <- !is.null(grps)
@@ -154,14 +167,7 @@ filter_out.polars_data_frame <- function(.data, ..., .by = NULL) {
   # in the filter() call. So it won't replace the "|" call.
   polars_exprs <- Reduce(`&`, polars_exprs)
 
-  tryCatch(
-    {
-      out <- .data$remove(polars_exprs)
-    },
-    error = function(e) {
-      cli_abort(e$message, call = caller_env(4))
-    }
-  )
+  out <- with_polars_errors(.data$remove(polars_exprs))
   out <- if (is_grouped && missing(.by)) {
     group_by(out, all_of(grps), maintain_order = mo)
   } else {

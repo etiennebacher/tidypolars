@@ -23,11 +23,15 @@
 #'   arrange(-x2, .by_group = TRUE)
 
 arrange.polars_data_frame <- function(.data, ..., .by_group = FALSE) {
+  .data <- tag_frame(.data, substitute(.data))
   grps <- attributes(.data)$pl_grps
-  mo <- attributes(data)$maintain_grp_order
+  mo <- attributes(.data)$maintain_grp_order
   is_grouped <- !is.null(grps)
 
   attr(.data, "called_from_arrange") <- TRUE
+  on.exit({
+    attr(.data, "called_from_arrange") <- NULL
+  })
 
   polars_exprs <- translate_dots(
     .data,
@@ -36,39 +40,28 @@ arrange.polars_data_frame <- function(.data, ..., .by_group = FALSE) {
     caller = rlang::caller_env()
   )
 
-  descending <- vapply(
-    polars_exprs,
-    function(x) {
-      attr(x, "descending") %||% FALSE
-    },
-    FUN.VALUE = logical(1L)
-  )
-
   # We want to allow sort expressions of length 1 (e.g. `arrange("a")`). This
   # isn't doing anything on the sort but dplyr allows it.
   polars_exprs <- lapply(seq_along(polars_exprs), function(x) {
-    if (!is_polars_expr(polars_exprs[[x]])) {
-      polars_exprs[[x]] <- pl$lit(polars_exprs[[x]])
+    expr <- polars_exprs[[x]]
+    if (
+      !is_polars_expr(expr) ||
+        (expr$meta$is_literal() && length(polars_expr_to_r(expr)) == 1)
+    ) {
+      NULL
+    } else {
+      expr
     }
-    polars_exprs[[x]]$alias(paste0("__TIDYPOLARS_TEMP_SORT__", x))
-  })
-
-  names_exprs <- lapply(polars_exprs, function(x) {
-    x$meta$output_name()
-  })
+  }) |>
+    Filter(Negate(is.null), x = _)
 
   if (is_grouped && isTRUE(.by_group)) {
-    to_sort_with <- c(grps, names_exprs)
-    descending <- c(rep(FALSE, length(grps)), descending)
+    to_sort_with <- c(grps, polars_exprs)
   } else {
-    to_sort_with <- names_exprs
+    to_sort_with <- polars_exprs
   }
 
-  out <- .data$with_columns(!!!polars_exprs)$sort(
-    !!!to_sort_with,
-    descending = descending,
-    nulls_last = TRUE
-  )$drop(!!!names_exprs)
+  out <- .data$sort(!!!to_sort_with, nulls_last = TRUE)
 
   if (is_grouped) {
     out <- out |>

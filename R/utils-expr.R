@@ -19,6 +19,8 @@
 #' @param env Environment of the function from which this expression is called
 #' (`filter()`, `mutate()` or `summarize()`).
 #' @param caller User environment in which the function is called.
+#' @param auto_name If `TRUE`, unnamed expressions (except `across()` calls)
+#' are named after their deparsed expression.
 #'
 #' @noRd
 #'
@@ -26,23 +28,26 @@
 #' created variables, then the list will contains sublists, one per `$with_columns()`
 #' call to make.
 
-translate_dots <- function(.data, ..., env, caller) {
+translate_dots <- function(.data, ..., env, caller, auto_name = FALSE) {
   dots <- enquos(...)
   if (length(dots) == 0) {
     return()
   }
-  dots <- lapply(dots, quo_squash)
+  if (isTRUE(auto_name)) {
+    dots <- add_missing_names(dots)
+  }
   new_vars <- c()
   called_from_arrange <- attr(.data, "called_from_arrange") %||% FALSE
 
   out <- lapply(seq_along(dots), \(x) {
-    expr <- dots[[x]]
+    # Forwarded expressions must resolve variables in their original environment.
+    expr_env <- quo_get_env(dots[[x]])
+    expr <- quo_squash(dots[[x]])
 
-    # arrange() is a special case since using "-" on a character column is
-    # accepted but invalid for Polars so we need to replace "-" by "desc()"
-    # before translating.
+    # Using a multiplication here ensures that we support `-x` when `x` is a bool
+    # column and that we error on `-x` when `x` is a character column, like `dplyr`.
     if (isTRUE(called_from_arrange) && length(expr) == 2 && expr[[1]] == "-") {
-      expr <- call2("desc", expr[[2]])
+      expr <- call2("*", expr[[2]], -1)
     }
 
     tmp <- translate_expr(
@@ -50,9 +55,8 @@ translate_dots <- function(.data, ..., env, caller) {
       expr,
       new_vars = new_vars,
       env = env,
-      caller = caller
+      caller = if (identical(expr_env, empty_env())) caller else expr_env
     )
-    # flir-ignore
     new_vars <<- c(new_vars, names(dots)[x])
     tmp
   })
@@ -153,11 +157,6 @@ translate_expr <- function(
     expr <- quo_get_expr(quo)
   }
 
-  # we want to distinguish literals that are passed as-is and should be put in
-  # pl$lit() (e.g "x = TRUE") from those who are passed as a function argument
-  # e.g ("x = mean(y, TRUE)").
-  call_is_function <- typeof(expr) == "language"
-
   # split across() call early
   if (length(expr) > 1 && safe_deparse(expr[[1]]) == "across") {
     expr <- unpack_across(
@@ -178,7 +177,6 @@ translate_expr <- function(
       new_vars = new_vars,
       env = env,
       caller = caller,
-      call_is_function = call_is_function,
       expr_uses_col = expr_uses_col
     )
   } else {
@@ -188,7 +186,6 @@ translate_expr <- function(
       new_vars = new_vars,
       env = env,
       caller = caller,
-      call_is_function = call_is_function,
       expr_uses_col = expr_uses_col
     )
   }
@@ -211,8 +208,6 @@ translate_expr <- function(
 #' @param env Environment of the function from which this expression is called
 #' (`filter()`, `mutate()` or `summarize()`).
 #' @param caller User environment in which the function is called.
-#' @param call_is_function Is the call a function? Needed to handle separately
-#' literals and argument values.
 #'
 #' @return A single component translated to polars syntax
 #' @noRd
@@ -223,7 +218,6 @@ translate <- function(
   new_vars,
   env,
   caller = NULL,
-  call_is_function = NULL,
   expr_uses_col
 ) {
   names_data <- attr(.data, "colnames")
@@ -267,18 +261,11 @@ translate <- function(
 
   switch(
     typeof(expr),
-    "NULL" = return(list(NULL)),
+    "NULL" = list(NULL),
     character = ,
     logical = ,
     integer = ,
-    double = {
-      # if call is a function, then the single value is a param, not a literal
-      if (call_is_function) {
-        return(expr)
-      } else {
-        pl$lit(expr)
-      }
-    },
+    double = polars_constant(expr),
     symbol = {
       expr_char <- as.character(expr)
       if (expr_char %in% names_data || expr_char %in% unlist(new_vars)) {
@@ -286,7 +273,11 @@ translate <- function(
         pl$col(expr_char)
       } else {
         val <- eval_tidy(expr, env = caller)
-        pl$lit(val)
+        # Refer to the object by its name in the recorded query when its value
+        # would otherwise be displayed as an unusable truncated placeholder
+        # (e.g. a long vector). The name is both clearer and copy-pasteable
+        # since the object lives in the caller environment.
+        record_source_literal(polars_constant(val), expr, val)
       }
     },
     language = {
@@ -311,13 +302,18 @@ translate <- function(
           new_vars = new_vars,
           env = env,
           caller = caller,
-          call_is_function = call_is_function,
           expr_uses_col = expr_uses_col
         )
-        args[["__tidypolars__new_vars"]] <- as.list(new_vars)
-        args[["__tidypolars__env"]] <- env
-        args[["__tidypolars__caller"]] <- caller
-        args[["__tidypolars__expr_uses_col"]] <- expr_uses_col
+        accepted_args <- names(formals(name))
+        if ("..." %in% accepted_args) {
+          args[["__tidypolars__new_vars"]] <- as.list(new_vars)
+          args[["__tidypolars__env"]] <- env
+          args[["__tidypolars__caller"]] <- caller
+          args[["__tidypolars__expr_uses_col"]] <- expr_uses_col
+        }
+        if (endsWith(name, "_forcats")) {
+          args[[".data"]] <- .data
+        }
         return(do.call(name, args))
       }
 
@@ -336,7 +332,6 @@ translate <- function(
             new_vars = new_vars,
             env = env,
             caller = caller,
-            call_is_function = call_is_function,
             expr_uses_col = expr_uses_col
           )
           return(out)
@@ -373,7 +368,6 @@ translate <- function(
               new_vars = new_vars,
               env = env,
               caller = caller,
-              call_is_function = call_is_function,
               expr_uses_col = expr_uses_col
             )
           }
@@ -410,7 +404,6 @@ translate <- function(
               new_vars = new_vars,
               env = env,
               caller = caller,
-              call_is_function = call_is_function,
               expr_uses_col = expr_uses_col
             )
           }
@@ -424,7 +417,6 @@ translate <- function(
               new_vars = new_vars,
               env = env,
               caller = caller,
-              call_is_function = call_is_function,
               expr_uses_col = expr_uses_col
             )
           )
@@ -438,7 +430,6 @@ translate <- function(
             new_vars = new_vars,
             env = env,
             caller = caller,
-            call_is_function = call_is_function,
             expr_uses_col = expr_uses_col
           )
           return(args)
@@ -459,7 +450,6 @@ translate <- function(
                 new_vars = new_vars,
                 env = env,
                 caller = caller,
-                call_is_function = call_is_function,
                 expr_uses_col = expr_uses_col
               )
             )
@@ -478,13 +468,70 @@ translate <- function(
             })
           }
 
-          return(pl$lit(unlist(expr)))
+          return(polars_constant(unlist(expr)))
         },
         ":" = {
-          out <- tryCatch(eval_tidy(expr, env = caller_env()), error = identity)
+          # Translate the endpoints first so that columns take precedence over
+          # objects with the same name in the caller environment.
+          bounds <- lapply(
+            as.list(expr[-1]),
+            translate,
+            .data = .data,
+            new_vars = new_vars,
+            env = env,
+            caller = caller,
+            expr_uses_col = expr_uses_col
+          )
+
+          # If both endpoints are known in R (literals or objects from the
+          # caller environment), build the range in R so that it keeps R
+          # semantics and can be used where a vector is expected, e.g.
+          # `x %in% lower:upper`.
+          values <- lapply(bounds, \(x) {
+            if (is_polars_expr(x)) attr(x, "original_value") else x
+          })
+          if (!any(vapply(values, is.null, FUN.VALUE = logical(1L)))) {
+            out <- tryCatch(
+              eval_bare(call2(":", values[[1]], values[[2]])),
+              error = function(e) {
+                cli_abort(
+                  "Error while translating {.code {safe_deparse(expr)}}.",
+                  parent = e,
+                  call = env
+                )
+              }
+            )
+            return(out)
+          }
+
+          # Otherwise, at least one endpoint depends on the data (e.g. `n()`).
+          from <- as_lit_expr(bounds[[1]])
+          to <- as_lit_expr(bounds[[2]])
+          step <- pl$when(to >= from)$then(1L)$otherwise(-1L)
+          size <- (to - from)$abs()$floor() + 1L
+          out <- from +
+            pl$int_range(start = 0L, end = size, dtype = pl$Int32) * step
+
+          # Like R, the range is an integer unless `from` is fractional.
+          # If `from` is computed from the data, we can't know whether it is
+          # fractional (e.g. `min(x)`), so don't cast because this would
+          # truncate the values. The exception is `n()`, which is always whole.
+          from_value <- values[[1]]
+          from_is_whole <- if (is.null(from_value)) {
+            is_call(expr[[2]], "n", ns = c("", "dplyr"))
+          } else {
+            is.numeric(from_value) &&
+              isTRUE(all(from_value == trunc(from_value)))
+          }
+          if (from_is_whole) {
+            out <- out$cast(pl$Int32)
+          }
           return(out)
         },
-        "%in%" = {
+        # Both sides can contain arbitrary R code that we evaluate in the caller
+        # environment (e.g. `x %in% lower:upper`).
+        "%in%" = ,
+        "%notin%" = {
           out <- tryCatch(
             {
               lhs <- translate(
@@ -493,34 +540,49 @@ translate <- function(
                 new_vars = new_vars,
                 env = env,
                 caller = caller,
-                call_is_function = call_is_function,
                 expr_uses_col = expr_uses_col
               ) |>
-                as_polars_expr(as_lit = TRUE)
+                as_lit_expr()
               rhs <- translate(
                 expr[[3]],
                 .data = .data,
                 new_vars = new_vars,
                 env = env,
                 caller = caller,
-                call_is_function = call_is_function,
                 expr_uses_col = expr_uses_col
               ) |>
-                as_polars_expr(as_lit = TRUE)
+                as_lit_expr()
               if (is.list(rhs)) {
                 rhs <- unlist(rhs)
               }
-              lhs$is_in(rhs$implode(), nulls_equal = TRUE)
+              lhs$is_in(
+                rhs$implode()$cast(pl$dtype_of(lhs)$wrap_in_list()),
+                nulls_equal = TRUE
+              )
             },
-            error = identity
+            error = function(e) {
+              if (inherits(e, "rlang_error")) {
+                cnd_signal(e)
+              }
+              cli_abort(
+                "Error while translating {.code {safe_deparse(expr)}}.",
+                parent = e,
+                call = env
+              )
+            }
           )
+          if (name == "%notin%") {
+            out <- out$not()
+          }
           return(out)
         },
         "base::ifelse" = ,
         "ifelse" = ,
         "dplyr::if_else" = ,
         "if_else" = {
-          args <- call_args(expr)
+          is_if_else <- name %in% c("dplyr::if_else", "if_else")
+          fn <- if (is_if_else) dplyr::if_else else base::ifelse
+          args <- call_args(call_match(expr, fn))
           args$.data <- .data
           args[["__tidypolars__new_vars"]] <- as.list(new_vars)
           args[["__tidypolars__env"]] <- env
@@ -540,55 +602,31 @@ translate <- function(
           }
           return(do.call(pl_ifelse, args))
         },
-        "base::is.na" = ,
-        "is.na" = {
-          out <- tryCatch(
-            {
-              inside <- translate(
-                expr[[2]],
-                .data = .data,
-                new_vars = new_vars,
-                env = env,
-                caller = caller,
-                call_is_function = call_is_function,
-                expr_uses_col = expr_uses_col
-              )
-              inside$is_null()
-            },
-            error = identity
-          )
-          return(out)
-        },
-        "base::is.nan" = ,
-        "is.nan" = {
-          out <- tryCatch(
-            {
-              inside <- translate(
-                expr[[2]],
-                .data = .data,
-                new_vars = new_vars,
-                env = env,
-                caller = caller,
-                call_is_function = call_is_function,
-                expr_uses_col = expr_uses_col
-              )
-              inside$is_nan()
-            },
-            error = identity
-          )
-          return(out)
-        },
 
         ### stringr functions
         "stringr::fixed" = ,
         "fixed" = {
-          out <- expr[[2]]
+          out <- translate(
+            expr[[2]],
+            .data = .data,
+            new_vars = new_vars,
+            env = env,
+            caller = caller,
+            expr_uses_col = expr_uses_col
+          )
           attr(out, "stringr_attr") <- "fixed"
           return(out)
         },
         "stringr::regex" = ,
         "regex" = {
-          out <- select_by_name_or_position(expr, "pattern", 1, env = env)
+          out <- translate(
+            select_by_name_or_position(expr, "pattern", 1, env = env),
+            .data = .data,
+            new_vars = new_vars,
+            env = env,
+            caller = caller,
+            expr_uses_col = expr_uses_col
+          )
           case_insensitive <- select_by_name_or_position(
             expr,
             "ignore_case",
@@ -596,6 +634,14 @@ translate <- function(
             default = FALSE,
             env = env
           )
+          if (is.language(case_insensitive)) {
+            case_insensitive <- tryCatch(
+              eval_tidy(case_insensitive, env = caller),
+              error = function(e) {
+                cli_abort(e$message, call = env)
+              }
+            )
+          }
           names_expr <- names(expr)
           unexpected_names <- setdiff(
             names_expr[names_expr != ""],
@@ -622,34 +668,25 @@ translate <- function(
           rhs <- expr[[3]]
           replace_dot <- function(expr, replacement) {
             if (is.symbol(expr) && identical(expr, sym("."))) {
-              return(replacement)
+              replacement
             } else if (is.call(expr)) {
               as.call(lapply(expr, replace_dot, replacement = replacement))
             } else {
-              return(expr)
+              expr
             }
           }
 
           has_dot <- any(vapply(
-            rhs,
+            call_args(rhs),
             function(x) is.symbol(x) && identical(x, sym(".")),
             FUN.VALUE = logical(1)
           ))
 
-          if (has_dot) {
-            new_rhs <- replace_dot(rhs, lhs)
-          } else {
-            ### I want to insert `lhs` as first arg so first I remove all args
-            ### in the original call (after saving them), and then I insert the
-            ### new args with `lhs` first.
-            existing_args <- call_args(rhs)
-            remove_args <- rep_named(names(existing_args), list(zap()))
-            new_args <- append(list(lhs), existing_args)
-            new_rhs <- rhs
-            if (length(remove_args) > 0) {
-              new_rhs <- call_modify(new_rhs, !!!remove_args)
-            }
-            new_rhs <- call_modify(new_rhs, !!!new_args)
+          new_rhs <- replace_dot(rhs, lhs)
+          if (!has_dot) {
+            new_rhs <- as.call(
+              append(as.list(new_rhs), list(lhs), after = 1L)
+            )
           }
 
           out <- translate(
@@ -658,7 +695,6 @@ translate <- function(
             new_vars = new_vars,
             env = env,
             caller = caller,
-            call_is_function = call_is_function,
             expr_uses_col = expr_uses_col
           )
           return(out)
@@ -666,11 +702,6 @@ translate <- function(
       )
 
       user_defined <- get_user_defined_functions(caller = caller)
-      # fmt: skip
-      known_ops <- c(
-        "+", "-", "*", "/", "^", "**", ">", ">=", "<", "<=", "==", "!=", "&",
-        "|", "!", "%%", "%/%"
-      )
       fn_names <- add_pkg_suffix(name, known_ops, user_defined)
       name <- fn_names$name_to_eval
       is_known <- is_function_known(name)
@@ -698,7 +729,6 @@ translate <- function(
           new_vars = new_vars,
           env = env,
           caller = caller,
-          call_is_function = call_is_function,
           expr_uses_col = expr_uses_col
         )
         latest_expr_id <- paste0("id", expr_uses_col[["counter"]])
@@ -708,7 +738,7 @@ translate <- function(
           # must be called only in summarize(), etc.
           out <- try(eval_bare(expr, env = caller), silent = TRUE)
           if (!inherits(out, "try-error")) {
-            return(pl$lit(out))
+            return(record_source_literal(polars_constant(out), expr, out))
           }
         }
       }
@@ -727,7 +757,6 @@ translate <- function(
             env = env,
             new_vars = new_vars,
             caller = caller,
-            call_is_function = call_is_function,
             expr_uses_col = expr_uses_col
           )
 
@@ -749,7 +778,7 @@ translate <- function(
           if (isTRUE(getOption("tidypolars_fallback_to_r", FALSE))) {
             data_df <- as.data.frame(.data)
             out <- eval_tidy(expr, data = data_df)
-            return(pl$lit(out))
+            return(polars_constant(out))
           }
           if (!is.null(fn_names$pkg)) {
             msg <- "{.pkg tidypolars} doesn't know how to translate this function: {.fn {fn_names$orig_name}} (from package {.pkg {fn_names$pkg}})."
@@ -782,14 +811,46 @@ translate <- function(
         new_vars = new_vars,
         env = env,
         caller = caller,
-        call_is_function = call_is_function,
         expr_uses_col = expr_uses_col
       )
 
       tryCatch(
         {
           if (name %in% c(known_ops, user_defined)) {
-            call2(name, !!!args) |> eval_bare(env = caller)
+            # If all args are literal constants, evaluate in R and preserve
+            # the original value so that polars_expr_to_r() can recover it.
+            if (name %in% known_ops) {
+              all_literal <- TRUE
+              r_args <- lapply(args, function(a) {
+                if (is_polars_expr(a)) {
+                  orig <- attributes(a)[["original_value"]]
+                  if (is.null(orig)) {
+                    all_literal <<- FALSE
+                  }
+                  orig
+                } else {
+                  a
+                }
+              })
+              if (all_literal) {
+                r_result <- call2(name, !!!r_args) |> eval_bare()
+                return(
+                  record_source_literal(
+                    polars_constant(r_result),
+                    expr,
+                    r_result
+                  )
+                )
+              }
+            }
+            out <- call2(name, !!!args) |> eval_bare(env = caller)
+            if (name %in% user_defined && !name %in% known_ops) {
+              # In show_query(), we want user-defined functions to appear as-is
+              # instead of showing their pure Polars internals, so we record the
+              # call itself (e.g. `pl_standardize(pl$col("x"))`).
+              out <- record_udf_query(out, fn_names$orig_name, args)
+            }
+            out
           } else {
             accepted_args <- names(formals(name))
             if ("..." %in% accepted_args) {
@@ -805,7 +866,6 @@ translate <- function(
         },
         error = function(e) {
           if (!inherits(e, "tidypolars_error")) {
-            orig_name <- gsub("^pl_", "", name)
             cli_abort(
               c(
                 "Error while running function {.fn {fn_names$orig_name}} in Polars.",
@@ -885,27 +945,13 @@ check_empty_dots <- function(...) {
 }
 
 # Drop elements I added myself in translate_expr(). Used only in functions that
-# apply directly `...`, such as paste()
+# apply directly `...`.
 clean_dots <- function(...) {
   dots <- get_dots(...)
   dots[["__tidypolars__new_vars"]] <- NULL
   dots[["__tidypolars__env"]] <- NULL
   dots[["__tidypolars__expr_uses_col"]] <- NULL
   dots[["__tidypolars__caller"]] <- NULL
-  dots[[".data"]] <- NULL
-  caller_call <- deparse(rlang::caller_call()[[1]])
-  called_from_pl_paste <- length(caller_call) == 1 &&
-    caller_call %in% c("pl_paste", "pl_paste0")
-  dots <- lapply(dots, function(x) {
-    if (
-      called_from_pl_paste &&
-        inherits(x, c("character", "logical", "double", "integer", "complex"))
-    ) {
-      pl$lit(x)
-    } else {
-      x
-    }
-  })
   dots
 }
 
@@ -919,11 +965,6 @@ new_vars_from_dots <- function(...) {
 env_from_dots <- function(...) {
   dots <- get_dots(...)
   dots[["__tidypolars__env"]]
-}
-
-expr_uses_col_from_dots <- function(...) {
-  dots <- get_dots(...)
-  dots[["__tidypolars__expr_uses_col"]]
 }
 
 expr_uses_col_from_dots <- function(...) {
@@ -953,7 +994,7 @@ add_pkg_suffix <- function(name, known_ops, user_defined) {
     pkg <- tryCatch(
       ns_env_name(as_function(name)),
       error = function(e) {
-        return(NULL)
+        NULL
       }
     )
   }
@@ -1099,17 +1140,52 @@ check_rowwise_dots <- function(...) {
   dots[["__tidypolars__env"]] <- NULL
   dots[["__tidypolars__expr_uses_col"]] <- NULL
   dots[["__tidypolars__caller"]] <- NULL
-  dots <- unlist(dots)
-  if (isTRUE(is_rowwise)) {
-    out <- pl$concat_list(!!!dots)
+
+  dots <- flatten_exprs(dots)
+
+  # Like in base R, NULL arguments are ignored, e.g. `sum(x, NULL)` is `sum(x)`.
+  # This must come before as_lit_expr(), which would convert them to missing
+  # values.
+  dots <- Filter(Negate(is_null_constant), dots)
+
+  # R values of literals (e.g. `1:3` or `lower`), NULL for other expressions.
+  values <- lapply(dots, \(x) {
+    value <- polars_expr_to_r(x)
+    if (is_polars_expr(value)) NULL else value
+  })
+  is_literal <- !vapply(values, is.null, FUN.VALUE = logical(1L))
+  dots <- lapply(dots, as_lit_expr)
+
+  # If all inputs are literals, the result is the same in every row so we can
+  # use the non-rowwise aggregation.
+  if (isTRUE(is_rowwise) && length(dots) > 0 && !all(is_literal)) {
+    # Every row must use the full vector literal, e.g. `max(x, 1:3)` is the
+    # max of `x`, 1, 2 and 3 in each row.
+    dots <- Map(
+      \(x, value, literal) {
+        if (literal && length(value) != 1) pl$lit(value)$implode() else x
+      },
+      dots,
+      values,
+      is_literal
+    )
+    out <- pl$concat_list(!!!unname(dots))
   } else {
-    if (is.list(dots)) {
-      out <- dots[[1]]
-    } else {
-      out <- dots
-    }
+    is_rowwise <- FALSE
+    out <- dots
   }
+
   list(is_rowwise = is_rowwise, expr = out)
+}
+
+# `c(x, y)` is translated to a list of expressions, and `c(x, c(y, z))` to a
+# nested list, so flatten all levels. Don't use a recursive unlist() because it
+# would split R vectors (e.g. `1:3`) into scalars.
+flatten_exprs <- function(x) {
+  unlist(
+    lapply(unname(x), \(el) if (is.list(el)) flatten_exprs(el) else list(el)),
+    recursive = FALSE
+  )
 }
 
 # Modify pattern if case insensitive, return info on whether it should be
@@ -1117,6 +1193,7 @@ check_rowwise_dots <- function(...) {
 check_pattern <- function(x) {
   is_fixed <- isTRUE(attr(x, "stringr_attr") == "fixed")
   is_case_insensitive <- isTRUE(attr(x, "case_insensitive"))
+  x <- polars_expr_to_r(x)
   if (is_case_insensitive) {
     x <- paste0("(?i)", x)
   }
@@ -1127,14 +1204,55 @@ check_pattern <- function(x) {
   )
 }
 
+polars_constant <- function(x) {
+  out <- pl$lit(x)
+  attr(out, "original_value") <- x
+  # Setting an attribute to NULL does nothing, so we need a separate marker.
+  if (is.null(x)) {
+    attr(out, "is_null_constant") <- TRUE
+  }
+  out
+}
+
+# `NULL` is translated to `list(NULL)`, which flatten_exprs() converts to NULL. An
+# object containing NULL is translated to a constant marked by polars_constant().
+is_null_constant <- function(x) {
+  is.null(x) ||
+    isTRUE(attr(x, "is_null_constant"))
+}
+
+# Needed for show_query(): virtually the same as `as_polars_expr(x, as_lit = TRUE)`
+# for non-polars objects but uses `$.tidypolars` so that we can record the call.
+as_lit_expr <- function(x) {
+  if (inherits(x, "polars_object")) {
+    as_polars_expr(x, as_lit = TRUE)
+  } else {
+    pl$lit(x)
+  }
+}
+
+# When we translate components of a call, we cannot tell in advance what should
+# be a Polars expression and what shouldn't, so we translate everything and then
+# let "pl_" functions call polars_expr_to_r() where needed.
+#
+# Previously, this was building a DataFrame and then converting it to series, and
+# then to a vector. Now, polars_constant() stores the original value as an
+# attribute that we can just recover here, which should be way faster.
 polars_expr_to_r <- function(x) {
   if (is_polars_expr(x)) {
-    is_col <- length(x$meta$root_names()) > 0
-    if (!is_col) {
-      x <- pl$select(x)$to_series()$to_r_vector()
+    out <- attributes(x)[["original_value"]] %||% x
+    # Keep other attributes, such as "case_insensitive"
+    for (att in seq_along(attributes(x))) {
+      nm <- names(attributes(x))[att]
+      if (nm %in% c("class", "original_value", "tp_query")) {
+        next
+      }
+      attr(out, nm) <- attr(x, nm)
     }
+    out
+  } else {
+    x
   }
-  x
 }
 
 #' Timezone assertion
@@ -1178,7 +1296,7 @@ check_timezone <- function(tz, empty_allowed = FALSE) {
   }
 
   if (!tz %in% OlsonNames()) {
-    cli_abort("Unrecognized time zone: {.val {tz}}", )
+    cli_abort("Unrecognized time zone: {.val {tz}}")
   }
 
   tz
@@ -1186,7 +1304,7 @@ check_timezone <- function(tz, empty_allowed = FALSE) {
 
 check_allowed_rowwise <- function(name, env) {
   shortlist <- c(
-    paste0("pl_", c("mean", "median", "min", "max", "sum", "all", "any")),
+    paste0("pl_", c("mean", "median", "min", "max", "sd", "sum", "all", "any")),
     "!"
   )
   if (!name %in% shortlist) {
@@ -1194,9 +1312,21 @@ check_allowed_rowwise <- function(name, env) {
       c(
         "x" = "Can't use function {.fn {name}} in rowwise mode.",
         "i" = "For now, {.fn rowwise} only works on the following functions:",
-        "i" = "{.fn mean}, {.fn median}, {.fn min}, {.fn max}, {.fn sum}, {.fn all}, {.fn any}"
+        "i" = "{.fn mean}, {.fn median}, {.fn min}, {.fn max}, {.fn sd}, {.fn sum}, {.fn all}, {.fn any}"
       ),
       call = env
     )
   }
+}
+
+add_missing_names <- function(x) {
+  x_names <- names(x)
+  for (i in which(x_names == "")) {
+    expr <- quo_get_expr(x[[i]])
+    if (!(is_call(expr) && safe_deparse(expr[[1]]) == "across")) {
+      x_names[i] <- as_label(x[[i]])
+    }
+  }
+  names(x) <- x_names
+  x
 }

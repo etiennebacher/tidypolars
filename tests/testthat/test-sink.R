@@ -14,16 +14,20 @@ test_that("basic behavior with CSV", {
   expect_equal(read.csv(dest), mtcars, ignore_attr = TRUE)
 })
 
-test_that("deprecated args in sink_csv()", {
+test_that("sink_csv accepts the 'never' quote style", {
   dest <- tempfile(fileext = ".csv")
-  dat <- as_polars_lf(mtcars)
+  as_polars_lf(tibble(x = c("a,b", "c"))) |>
+    sink_csv(dest, quote_style = "never")
 
-  expect_snapshot({
-    x <- sink_csv(dat, dest, null_values = "a")
-  })
-  expect_snapshot({
-    x <- sink_csv(dat, dest, quote = "a")
-  })
+  expect_equal(readLines(dest), c("x", "a,b", "c"))
+})
+
+test_that("sink_csv() works with null_value", {
+  dat <- as_polars_lf(data.frame(x = c(1, NA), y = c(1, 2)))
+
+  dest <- tempfile(fileext = ".csv")
+  sink_csv(dat, dest, null_value = "NEW")
+  expect_identical(read.csv(dest)[2, "x"], "NEW")
 })
 
 test_that("basic behavior with parquet", {

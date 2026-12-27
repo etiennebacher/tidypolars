@@ -1,0 +1,57 @@
+# log() works with base
+
+    Code
+      compute(current)
+    Condition
+      Error in `compute()`:
+      ! not found: unable to find column "3"; valid columns: ["x"]
+      Did you mean "x"?
+      Resolved plan until failure:
+      ---> FAILED HERE RESOLVING 'with_columns' <---
+      DF ["x"]; PROJECT */1 COLUMNS
+
+# sort errors when na.last is absent or NA
+
+    Code
+      compute(current)
+    Condition
+      Error in `mutate()`:
+      ! Error while running function `sort()` in Polars.
+      x `na.last` must be `TRUE` or `FALSE`, not absent.
+
+---
+
+    Code
+      compute(current)
+    Condition
+      Error in `mutate()`:
+      ! Error while running function `sort()` in Polars.
+      x `na.last` must be `TRUE` or `FALSE`, not `NA`.
+
+# rank error when na.last is not in TRUE/FALSE/keep
+
+    Code
+      compute(current)
+    Condition
+      Error in `mutate()`:
+      ! Error while running function `rank()` in Polars.
+      x `na.last` must be `TRUE`, `FALSE`, or `"keep"`.
+
+---
+
+    Code
+      compute(current)
+    Condition
+      Error in `mutate()`:
+      ! Error while running function `rank()` in Polars.
+      x `na.last` must be `TRUE`, `FALSE`, or `"keep"`.
+
+---
+
+    Code
+      compute(current)
+    Condition
+      Error in `mutate()`:
+      ! Error while running function `rank()` in Polars.
+      x `na.last` must be `TRUE`, `FALSE`, or `"keep"`.
+

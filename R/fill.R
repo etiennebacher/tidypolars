@@ -38,6 +38,7 @@ fill.polars_data_frame <- function(
   .by = NULL,
   .direction = c("down", "up", "downup", "updown")
 ) {
+  data <- tag_frame(data, substitute(data))
   vars <- tidyselect_dots(data, ...)
   if (length(vars) == 0) {
     return(data)
@@ -48,7 +49,7 @@ fill.polars_data_frame <- function(
   is_grouped <- !is.null(grps)
   mo <- attributes(data)$maintain_grp_order
 
-  expr <- polars::pl$col(!!!vars)
+  expr <- pl$col(vars)
   expr <- switch(
     .direction,
     "down" = expr$fill_null(strategy = 'forward'),
@@ -65,7 +66,7 @@ fill.polars_data_frame <- function(
     expr <- expr$over(!!!grps)
   }
 
-  out <- if (is_grouped) {
+  out <- if (is_grouped && missing(.by)) {
     data$with_columns(expr) |>
       group_by(all_of(grps), maintain_order = mo)
   } else {

@@ -1,7 +1,7 @@
 # select helpers work
 
     Code
-      current$collect()
+      compute(current)
     Condition
       Error in `select()`:
       i In argument: `all_of(bad_selection)`.
@@ -12,7 +12,15 @@
 ---
 
     Code
-      current$collect()
+      compute(current)
+    Condition
+      Error in `select()`:
+      ! `where()` can only take `is.*()` functions (like `is.numeric()`).
+
+# nested `where()` predicates are checked
+
+    Code
+      compute(current)
     Condition
       Error in `select()`:
       ! `where()` can only take `is.*()` functions (like `is.numeric()`).

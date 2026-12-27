@@ -61,7 +61,7 @@ reference:
       - rowwise.polars_data_frame
       - select.polars_data_frame
       - semi_join.polars_data_frame
-      - separate.polars_data_frame
+      - show_query.polars_data_frame
       - slice_head.polars_data_frame
       - slice_tail.polars_data_frame
       - slice_sample.polars_data_frame
@@ -91,13 +91,23 @@ reference:
       - tidypolars_options
 
   - title: Other Polars functions
-    desc: Other Polars-specific functions (most are deprecated).
+    desc: Other Polars-specific functions.
     contents:
-      - fetch
-      - make_unique_id
-      - partitioned_output
+      - partition_by
 
   - title: Advanced
     desc: Functions for very specific usage.
     contents:
       - .tp
+
+articles:
+  - title: Reference
+    navbar:
+    contents:
+    - supported-functions
+
+  - title: Advanced
+    navbar: Advanced
+    contents:
+    - how-to-benchmark
+    - r-and-polars-expressions

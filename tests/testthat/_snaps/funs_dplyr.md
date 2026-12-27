@@ -34,32 +34,91 @@
       ! Error while running function `nth()` in Polars.
       x `n` must be a whole number, not the number 1.5.
 
+# nth() validates optional argument sizes and flags
+
+    Code
+      summarize(test_pl, y = nth(x, 1, default = 1:2))
+    Condition
+      Error in `summarize()`:
+      ! Error while running function `nth()` in Polars.
+      x `default` must have size 1, not size 2.
+
+---
+
+    Code
+      summarize(test_pl, y = nth(x, 1, default = x))
+    Condition
+      Error in `summarize()`:
+      ! cannot reshape array of size 3 into shape (1)
+
+---
+
+    Code
+      summarize(test_pl, y = first(x, order_by = 1))
+    Condition
+      Error in `summarize()`:
+      ! Error while running function `first()` in Polars.
+      x `order_by` must have the same size as `x`, not size 1.
+
+---
+
+    Code
+      summarize(test_pl, y = last(x, na_rm = NA))
+    Condition
+      Error in `summarize()`:
+      ! Error while running function `last()` in Polars.
+      x `na_rm` must be `TRUE` or `FALSE`, not `NA`.
+
 # na_if() works
 
     Code
       mutate(test_pl, foo = na_if(x, 1:2))
     Condition
-      Error in `.data$with_columns()`:
-      ! Evaluation failed in `$with_columns()`.
-      Caused by error:
-      ! Evaluation failed in `$collect()`.
-      Caused by error:
+      Error in `mutate()`:
       ! lengths don't match: cannot evaluate two Series of different lengths (5 and 2)
-      
       Error originated in expression: '[(col("x")) == (Series[literal])]'
+
+# lag() and lead() validate arguments
+
+    Code
+      mutate(test_pl, y = dplyr::lag(x, n = -1))
+    Condition
+      Error in `mutate()`:
+      ! Error while running function `dplyr::lag()` in Polars.
+      x `n` must be a whole number larger than or equal to 0, not the number -1.
+
+# lag() and lead() error when default can't be cast to the type of x
+
+    Code
+      mutate(test_pl, y = dplyr::lag(int, default = "a"))
+    Condition
+      Error in `mutate()`:
+      ! conversion from `str` to `i32` failed in column 'scalar' for 1 out of 1 values: ["a"]
+
+---
+
+    Code
+      mutate(test_pl, y = dplyr::lead(int, default = 1.5))
+    Condition
+      Error in `mutate()`:
+      ! conversion from `str` to `i32` failed in column 'scalar' for 1 out of 1 values: ["1.5"]
+
+---
+
+    Code
+      mutate(test_pl, y = dplyr::lag(fct, default = 1L))
+    Condition
+      Error in `mutate()`:
+      ! casting from i32 to cat is not supported.
+      Instead of `.cast(Categorical`, use `.cat.to(Categorical)`.
 
 # near() works
 
     Code
       mutate(test_pl, z = near(x, 1:2))
     Condition
-      Error in `.data$with_columns()`:
-      ! Evaluation failed in `$with_columns()`.
-      Caused by error:
-      ! Evaluation failed in `$collect()`.
-      Caused by error:
+      Error in `mutate()`:
       ! lengths don't match: cannot evaluate two Series of different lengths (3 and 2)
-      
       Error originated in expression: '[(col("x")) - (Series[literal])]'
 
 #  when_all() and when_any() work

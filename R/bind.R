@@ -25,10 +25,10 @@
 #' # this is equivalent
 #' bind_rows_polars(list(p1, p2))
 #'
-#' # create an id colum
+#' # create an id column
 #' bind_rows_polars(p1, p2, .id = "id")
 #'
-#' # create an id colum with named elements
+#' # create an id column with named elements
 #' bind_rows_polars(p1 = p1, p2 = p2, .id = "id")
 
 bind_rows_polars <- function(..., .id = NULL) {
@@ -68,13 +68,28 @@ bind_cols_polars <- function(
     .name_repair,
     values = c("unique", "universal", "check_unique", "minimal")
   )
-  concat_(..., how = "horizontal", .name_repair = .name_repair)
+  concat_(..., how = "horizontal_extend", .name_repair = .name_repair)
 }
 
 concat_ <- function(..., how, .id = NULL, .name_repair = NULL) {
   dots <- rlang::list2(...)
+  exprs <- rlang::enexprs(...)
   if (length(dots) == 1 && rlang::is_bare_list(dots[[1]])) {
+    call_args <- as.list(exprs[[1]])[-1]
     dots <- dots[[1]]
+    exprs <- if (
+      is_call(exprs[[1]], "list") && length(call_args) == length(dots)
+    ) {
+      call_args
+    } else {
+      vector("list", length(dots))
+    }
+  }
+
+  # Start the recording on each input so that show_query() displays their own
+  # query instead of a placeholder.
+  for (i in seq_along(dots)) {
+    dots[[i]] <- tag_frame(dots[[i]], exprs[[i]])
   }
 
   all_df <- all(
@@ -108,7 +123,7 @@ concat_ <- function(..., how, .id = NULL, .name_repair = NULL) {
 
   out <- switch(
     how,
-    "horizontal" = {
+    "horizontal_extend" = {
       all_names <- unlist(lapply(dots, names), use.names = FALSE)
       if (anyDuplicated(all_names) > 0) {
         dupes <- get_dupes(all_names)

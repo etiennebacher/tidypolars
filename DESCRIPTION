@@ -1,7 +1,7 @@
 Package: tidypolars
 Type: Package
 Title: More Efficient Tidyverse Code, Using Polars in the Background
-Version: 0.16.0
+Version: 0.20.0.9000
 Authors@R:
     c(person(given = "Etienne",
              family = "Bacher",
@@ -23,7 +23,6 @@ Description: Polars is a cross-language tool for manipulating very large data.
 License: MIT + file LICENSE
 Encoding: UTF-8
 LazyData: true
-RoxygenNote: 7.3.3
 Roxygen: list(markdown = TRUE)
 URL: https://tidypolars.etiennebacher.com, https://etiennebacher.r-universe.dev/tidypolars
 BugReports: https://github.com/etiennebacher/tidypolars/issues
@@ -33,15 +32,18 @@ Imports:
     dplyr (> 1.1.4),
     glue,
     lifecycle,
-    polars (>= 1.8.0),
+    polars (>= 2.0.0),
     rlang (>= 1.1.0),
+    stats,
     tidyr,
     tidyselect,
+    utils,
     vctrs
 Suggests:
     arrow,
     bench,
     data.table,
+    forcats,
     fs,
     knitr,
     jsonlite,
@@ -56,7 +58,8 @@ Suggests:
     tibble,
     withr
 Remotes:
-    tidyverse/dplyr
+    etiennebacher/quickcheck@use-constructive
 VignetteBuilder: knitr
 Config/testthat/edition: 3
 Config/testthat/parallel: true
+Config/roxygen2/version: 8.1.0
