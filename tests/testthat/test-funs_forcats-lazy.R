@@ -84,7 +84,10 @@ test_that("forcats functions error if input isn't an Enum", {
     mutate(test_pl, x = forcats::fct_collapse(x, b = "a")),
     error = TRUE
   )
-  expect_snapshot_lazy(mutate(test_pl, chr = forcats::fct_rev(chr)), error = TRUE)
+  expect_snapshot_lazy(
+    mutate(test_pl, chr = forcats::fct_rev(chr)),
+    error = TRUE
+  )
 })
 
 test_that("forcats functions error on variables created in the same call", {
