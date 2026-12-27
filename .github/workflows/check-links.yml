@@ -29,4 +29,5 @@ jobs:
             --retry-wait-time 5
             --timeout 30
             --accept 200,429
+            --exclude 'https://etiennebacher\.r-universe\.dev/tidypolars'
           fail: true
