@@ -114,6 +114,8 @@ out <- tribble(
   "`dplyr`", "`row_number`",
   "`dplyr`", "`when_all`",
   "`dplyr`", "`when_any`",
+  "`forcats`", "`fct_collapse`",
+  "`forcats`", "`fct_rev`",
   "`lubridate`", "`am`",
   "`lubridate`", "`day`",
   "`lubridate`", "`days`",
@@ -184,6 +186,7 @@ out <- tribble(
 ) |>
   mutate(
     Notes = case_when(
+      Package == "`forcats`" ~ "This only works on Polars Enum variables. To convert R factors to Enum, use `as_polars_df(<data>, factor_as_enum = TRUE)`.",
       Package == "`lubridate`" & Function %in% c("`am`", "`pm`") ~ "Contrarily to `lubridate`, this doesn't work on dates, only datetimes.",
       Package == "`base`" & Function == "is.na" ~ "In R, `is.na(NaN)` returns `TRUE`, but this returns `FALSE` in tidypolars.",
       Package == "`lubridate`" & Function  %in% c("`make_datetime`", "`make_date`") ~

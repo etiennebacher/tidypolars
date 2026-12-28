@@ -43,6 +43,7 @@ Suggests:
     arrow,
     bench,
     data.table,
+    forcats,
     fs,
     knitr,
     jsonlite,

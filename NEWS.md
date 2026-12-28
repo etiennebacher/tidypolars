@@ -69,6 +69,10 @@
 * `mutate()` and `summarize()` now accepts unnamed expressions and use the quoted
   expression as column name (#426).
 
+* Added support for `fct_collapse()` and `fct_rev()` from `forcats`. They only work
+  on Polars Enum variables, so R factors must be converted with
+  `as_polars_df(<data>, factor_as_enum = TRUE)` (#319).
+
 ## Bug fixes
 
 * Better support for `desc()` when used in other functions (#434).

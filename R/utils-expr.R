@@ -311,6 +311,9 @@ translate <- function(
           args[["__tidypolars__caller"]] <- caller
           args[["__tidypolars__expr_uses_col"]] <- expr_uses_col
         }
+        if (endsWith(name, "_forcats")) {
+          args[[".data"]] <- .data
+        }
         return(do.call(name, args))
       }
 
@@ -854,6 +857,9 @@ translate <- function(
               args[["__tidypolars__new_vars"]] <- as.list(new_vars)
               args[["__tidypolars__env"]] <- env
               args[["__tidypolars__expr_uses_col"]] <- expr_uses_col
+            }
+            if (endsWith(name, "_forcats")) {
+              args[[".data"]] <- .data
             }
             do.call(name, args)
           }
