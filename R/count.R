@@ -64,7 +64,7 @@ count.polars_data_frame <- function(
     polars_exprs <- unlist(polars_exprs, recursive = FALSE)
   }
 
-  name <- check_count_name(x, names(x), name)
+  name <- check_count_name(names(x), name)
 
   if (length(polars_exprs) == 0) {
     if (is_grouped) {
@@ -210,7 +210,7 @@ add_count.polars_data_frame <- function(
     polars_exprs <- unlist(polars_exprs, recursive = FALSE)
   }
 
-  name <- check_count_name(x, names(x), name)
+  name <- check_count_name(names(x), name)
 
   if (length(polars_exprs) == 0) {
     if (is_grouped) {
@@ -277,7 +277,7 @@ add_count.polars_data_frame <- function(
 add_count.polars_lazy_frame <- add_count.polars_data_frame
 
 
-check_count_name <- function(x, vars, name) {
+check_count_name <- function(vars, name) {
   new_name <- name
 
   while (new_name %in% vars) {

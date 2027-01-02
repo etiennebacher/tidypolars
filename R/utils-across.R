@@ -48,14 +48,14 @@ unpack_across <- function(.data, expr, env, caller, new_vars) {
     }
   }
 
-  out <- build_separate_calls(.cols, .new_fns, .names, .data)
+  out <- build_separate_calls(.cols, .new_fns, .names)
   if (!is.list(out) && length(out) == 1) {
     out <- as.list(out)
   }
   out
 }
 
-build_separate_calls <- function(.cols, .fns, .names, .data) {
+build_separate_calls <- function(.cols, .fns, .names) {
   list_calls <- list()
   has_names <- !is.null(.names) && length(.names) == 1
 

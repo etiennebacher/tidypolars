@@ -379,7 +379,7 @@ pl_replace_values_dplyr <- function(x, ..., from = NULL, to = NULL) {
 
 ### Very similar to pl_case_when.
 ### The main difference is that we put $otherwise(x) instead of $otherwise(NA).
-pl_replace_when_dplyr <- function(x, ..., .data) {
+pl_replace_when_dplyr <- function(x, ...) {
   env <- env_from_dots(...)
   dots <- clean_dots(...)
 
