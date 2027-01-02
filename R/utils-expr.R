@@ -617,7 +617,7 @@ translate <- function(
         "stringr::regex" = ,
         "regex" = {
           out <- translate(
-            select_by_name_or_position(expr, "pattern", 1, env = env),
+            select_by_name_or_position(expr, "pattern", 1),
             .data = .data,
             new_vars = new_vars,
             env = env,
@@ -628,8 +628,7 @@ translate <- function(
             expr,
             "ignore_case",
             2,
-            default = FALSE,
-            env = env
+            default = FALSE
           )
           if (is.language(case_insensitive)) {
             case_insensitive <- tryCatch(
